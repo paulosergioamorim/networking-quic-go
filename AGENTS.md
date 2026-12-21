@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Mini Spotify em Go sobre HTTP/3 (quic-go), cliente htmx e um único arquivo SQLite.
+Arquitetura, decisões e fases: `SCOPE.md`. Leia antes de propor design ou começar uma fase.
+
+## Ciclo de trabalho
+
+Cada mudança é um ciclo TDD **red → green → refactor** sobre **um** comportamento:
+
+1. **Red**: escreva o teste do comportamento e rode-o. Ele precisa falhar pelo motivo
+   esperado (asserção, não erro de compilação acidental).
+2. **Green**: o mínimo de código de produção que deixa o teste verde.
+3. **Refactor**: limpe com a suíte verde.
+4. **Verifique**: `gofmt -l .` vazio, `go vet ./...` e `go test ./...` verdes.
+5. **Valide**: mostre ao usuário o que mudou e a saída dos testes, e aguarde o aval
+   antes do próximo ciclo.
+
+Cada ciclo validado vira um commit pequeno, de um comportamento só, com mensagem que
+diz qual comportamento passou a existir.
+
+Comece cada fase por uma **tracer bullet**: o caminho mais fino de ponta a ponta
+(requisição HTTP/3 → handler → SQLite → resposta) funcionando, e só então engrosse.
+
+## Testes
+
+- Teste comportamento pela interface pública do pacote.
+- SQLite real em `t.TempDir()`, nunca mock do banco.
+- Handlers com `httptest`; o caminho HTTP/3 com um teste de integração sobre loopback.
+- Tabelas de casos quando os casos diferem só nos dados.
+
+## Código
+
+- Enxuto: biblioteca padrão primeiro (`net/http` `ServeMux`, `html/template`,
+  `log/slog`). Dependência nova só se listada em `SCOPE.md` ou aprovada pelo usuário.
+- Interface só quando existe uma segunda implementação real ou um teste precisa dela.
+- Erros embrulhados com contexto: `fmt.Errorf("open blob %d: %w", id, err)`.
+- Identificadores e comentários em inglês; documentação em português.
+
+## Comentários
+
+O código se explica por nomes e estrutura. Um comentário registra o que o código não
+consegue dizer: o porquê de uma escolha, uma invariante, um gotcha, a RFC por trás de
+um número. Se um comentário apenas reformula a linha abaixo, renomeie em vez de comentar.
