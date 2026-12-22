@@ -4,7 +4,9 @@ import (
 	"crypto/tls"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +14,24 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 )
+
+const fallbackWarning = "Conexão por TCP"
+
+func TestStatsWarnsOfTCPFallback(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+
+	for _, proto := range []string{"HTTP/1.1", "HTTP/2.0"} {
+		req := httptest.NewRequest(http.MethodGet, "/stats", nil)
+		req.Proto = proto
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), fallbackWarning) {
+			t.Errorf("GET /stats over %s: got %d, want 200 containing %q:\n%s",
+				proto, rec.Code, fallbackWarning, rec.Body.String())
+		}
+	}
+}
 
 func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 	_, udpAddr, pool := serve(t, withSession(t, server.New(newStore(t))))
@@ -34,5 +54,8 @@ func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 	rtt := regexp.MustCompile(`<dt>RTT</dt>\s*<dd>(\d+\.\d{2}) ms</dd>`).FindSubmatch(body)
 	if resp.StatusCode != http.StatusOK || rtt == nil || string(rtt[1]) == "0.00" {
 		t.Fatalf("GET /stats: got %d, want 200 with a non-zero RTT:\n%s", resp.StatusCode, body)
+	}
+	if strings.Contains(string(body), fallbackWarning) {
+		t.Errorf("GET /stats over HTTP/3 warns of a TCP fallback:\n%s", body)
 	}
 }

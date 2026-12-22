@@ -12,6 +12,8 @@
 				<dt>RTT</dt>
 				<dd>{{.RTT}}</dd>
 			</dl>
+		{{else}}
+			<p class="empty">Conexão por TCP: o navegador ainda não passou para o HTTP/3, e só as conexões QUIC têm essas métricas.</p>
 		{{end}}
 	</main>
 	{{- template "playbar"}}
