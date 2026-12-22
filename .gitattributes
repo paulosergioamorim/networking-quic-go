@@ -1,0 +1,4 @@
+# Keep the frontend out of GitHub's language stats: the repository is a Go project.
+*.html linguist-detectable=false
+*.css  linguist-detectable=false
+*.js   linguist-detectable=false
