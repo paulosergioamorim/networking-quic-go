@@ -83,29 +83,13 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		defer tx.End(&err)
 
-		stmt, _, err := c.Prepare(`INSERT INTO songs (title, artist, duration_ms, mime, size) VALUES (?, ?, ?, ?, ?)`)
+		err = exec(c, `INSERT INTO songs (title, artist, duration_ms, mime, size) VALUES (?, ?, ?, ?, ?)`,
+			song.Title, song.Artist, song.Duration.Milliseconds(), song.Mime, size)
 		if err != nil {
-			return err
-		}
-		defer stmt.Close()
-		stmt.BindText(1, song.Title)
-		stmt.BindText(2, song.Artist)
-		stmt.BindInt64(3, song.Duration.Milliseconds())
-		stmt.BindText(4, song.Mime)
-		stmt.BindInt64(5, size)
-		if err := stmt.Exec(); err != nil {
 			return err
 		}
 		id = c.LastInsertRowID()
-
-		zero, _, err := c.Prepare(`INSERT INTO song_data (song_id, data) VALUES (?, ?)`)
-		if err != nil {
-			return err
-		}
-		defer zero.Close()
-		zero.BindInt64(1, id)
-		zero.BindZeroBlob(2, size)
-		if err := zero.Exec(); err != nil {
+		if err := exec(c, `INSERT INTO song_data (song_id, data) VALUES (?, ?)`, id, zeroBlob(size)); err != nil {
 			return err
 		}
 
@@ -126,28 +110,15 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		sum := hash.Sum(nil)
 
-		find, _, err := c.Prepare(`SELECT id FROM songs WHERE sha256 = ?`)
+		found, err := queryRow(c, `SELECT id FROM songs WHERE sha256 = ?`,
+			func(row *sqlite3.Stmt) { existing = row.ColumnInt64(0) }, sum)
 		if err != nil {
 			return err
 		}
-		defer find.Close()
-		find.BindBlob(1, sum)
-		if find.Step() {
-			existing = find.ColumnInt64(0)
+		if found {
 			return errDuplicate
 		}
-		if err := find.Err(); err != nil {
-			return err
-		}
-
-		set, _, err := c.Prepare(`UPDATE songs SET sha256 = ? WHERE id = ?`)
-		if err != nil {
-			return err
-		}
-		defer set.Close()
-		set.BindBlob(1, sum)
-		set.BindInt64(2, id)
-		return set.Exec()
+		return exec(c, `UPDATE songs SET sha256 = ? WHERE id = ?`, sum, id)
 	})
 	if errors.Is(err, errDuplicate) {
 		return existing, false, nil
@@ -162,19 +133,15 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 // during fn: the blob is bound to a connection held for fn's duration.
 func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, audio io.ReadSeeker) error) error {
 	err := s.raw(ctx, func(c *sqlite3.Conn) error {
-		stmt, _, err := c.Prepare(`SELECT mime FROM songs WHERE id = ?`)
+		var mime string
+		found, err := queryRow(c, `SELECT mime FROM songs WHERE id = ?`,
+			func(row *sqlite3.Stmt) { mime = row.ColumnText(0) }, id)
 		if err != nil {
 			return err
 		}
-		defer stmt.Close()
-		stmt.BindInt64(1, id)
-		if !stmt.Step() {
-			if err := stmt.Err(); err != nil {
-				return err
-			}
+		if !found {
 			return ErrNotFound
 		}
-		mime := stmt.ColumnText(0)
 
 		blob, err := c.OpenBlob("main", "song_data", "data", id, false)
 		if err != nil {
