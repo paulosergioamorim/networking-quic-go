@@ -306,6 +306,23 @@ func TestPlayerShowsNowPlaying(t *testing.T) {
 	}
 }
 
+func TestNotFoundPage(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := withSession(t, server.New(st))
+
+	for _, path := range []string{"/no-such-page", fmt.Sprintf("/player/%d", id+1)} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		body := rec.Body.String()
+		if rec.Code != http.StatusNotFound ||
+			!strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") ||
+			!strings.Contains(body, `<a href="/"`) {
+			t.Errorf("GET %s: got %d %q, want 404 text/html with a link to /:\n%s",
+				path, rec.Code, rec.Header().Get("Content-Type"), body)
+		}
+	}
+}
+
 func TestServeWritesTLSKeyLog(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	var keyLog syncBuffer

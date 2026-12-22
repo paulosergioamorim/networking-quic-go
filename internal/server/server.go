@@ -41,6 +41,8 @@ func New(st *store.Store) http.Handler {
 
 	protected := http.NewServeMux()
 	mux.Handle("/", requireSession(st, protected))
+	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
+	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
 	protected.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		songs, err := st.Songs(r.Context())
 		if err != nil {
@@ -52,12 +54,12 @@ func New(st *store.Store) http.Handler {
 	protected.HandleFunc("GET /player/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
 		if !ok {
-			http.NotFound(w, r)
+			notFound(w)
 			return
 		}
 		song, err := st.Song(r.Context(), id)
 		if errors.Is(err, store.ErrNotFound) {
-			http.NotFound(w, r)
+			notFound(w)
 			return
 		}
 		if err != nil {
@@ -69,7 +71,7 @@ func New(st *store.Store) http.Handler {
 	protected.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
 		if !ok {
-			http.NotFound(w, r)
+			notFound(w)
 			return
 		}
 		err := st.WithAudio(r.Context(), id, func(mime string, audio io.ReadSeeker) error {
@@ -78,7 +80,7 @@ func New(st *store.Store) http.Handler {
 			return nil
 		})
 		if errors.Is(err, store.ErrNotFound) {
-			http.NotFound(w, r)
+			notFound(w)
 			return
 		}
 		if err != nil {
@@ -91,13 +93,22 @@ func New(st *store.Store) http.Handler {
 // render executes the named template into a buffer first, so a failing
 // template yields a clean 500 instead of a half-written page.
 func render(w http.ResponseWriter, name string, data any) {
+	renderStatus(w, http.StatusOK, name, data)
+}
+
+func renderStatus(w http.ResponseWriter, code int, name string, data any) {
 	var buf bytes.Buffer
 	if err := templates.ExecuteTemplate(&buf, name, data); err != nil {
 		serverError(w, "render "+name, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(code)
 	buf.WriteTo(w)
+}
+
+func notFound(w http.ResponseWriter) {
+	renderStatus(w, http.StatusNotFound, "notfound.html", nil)
 }
 
 // pathID parses the {id} path wildcard as a song id.

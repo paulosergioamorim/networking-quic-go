@@ -363,3 +363,16 @@ code {
 @media (prefers-reduced-motion: reduce) {
 	.now-playing { transition: none; }
 }
+
+/* Not-found page: the login layout with a single way back. */
+
+.gate-text {
+	max-width: 38rem;
+	margin: 0 0 2rem;
+	color: var(--smoke);
+}
+
+a.btn-primary {
+	display: inline-block;
+	text-decoration: none;
+}
