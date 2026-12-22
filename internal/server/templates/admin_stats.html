@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 {{- template "head" "Conexões ativas"}}
 <body class="app">
-	{{- template "sidebar" "admin_stats"}}
+	{{- template "sidebar" .Nav}}
 	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>Conexões ativas</h1>
 		</header>
-		{{if .}}
+		{{if .Conns}}
 			<table class="tracks">
 				<thead>
 					<tr>
@@ -19,7 +19,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{{range .}}
+					{{range .Conns}}
 						<tr>
 							<td>{{or .User "—"}}</td>
 							<td>{{.Addr}}</td>

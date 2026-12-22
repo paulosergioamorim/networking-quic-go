@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 {{- template "head" .Name}}
 <body class="app">
-	{{- template "sidebar" "playlists"}}
+	{{- template "sidebar" .Nav}}
 	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>

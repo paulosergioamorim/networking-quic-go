@@ -6,14 +6,24 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 // statsPage is what stats.html shows. Conn is nil without a QUIC connection.
-type statsPage struct{ Conn *quic.ConnectionStats }
+type statsPage struct {
+	Nav  sidebar
+	Conn *quic.ConnectionStats
+}
 
-func addStatsRoutes(mux *http.ServeMux) {
+func addStatsRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
-		var page statsPage
+		nav, err := sidebarFor(r, st, "stats")
+		if err != nil {
+			serverError(w, "stats", err)
+			return
+		}
+		page := statsPage{Nav: nav}
 		if t := requestConn(r); t != nil {
 			stats := t.conn.ConnectionStats()
 			page.Conn = &stats

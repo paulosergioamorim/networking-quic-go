@@ -29,6 +29,7 @@ func playlistName(r *http.Request) string {
 
 // playlistsPage is what playlists.html shows.
 type playlistsPage struct {
+	Nav       sidebar
 	Playlists []store.Playlist
 	Error     string
 }
@@ -56,6 +57,7 @@ func createPlaylist(st *store.Store) http.HandlerFunc {
 
 // playlistPage is what playlist.html shows.
 type playlistPage struct {
+	Nav   sidebar
 	ID    int64
 	Name  string
 	Songs []store.Song
@@ -180,7 +182,12 @@ func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id 
 		serverError(w, "show playlist", err)
 		return
 	}
-	renderStatus(w, code, "playlist.html", playlistPage{ID: id, Name: playlist.Name, Songs: songs, Error: formError})
+	nav, err := sidebarFor(r, st, "playlists")
+	if err != nil {
+		serverError(w, "show playlist", err)
+		return
+	}
+	renderStatus(w, code, "playlist.html", playlistPage{Nav: nav, ID: id, Name: playlist.Name, Songs: songs, Error: formError})
 }
 
 // addToPlaylist answers with a fragment that htmx puts in the song's row, so the
@@ -216,5 +223,10 @@ func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, co
 		serverError(w, "list playlists", err)
 		return
 	}
-	renderStatus(w, code, "playlists.html", playlistsPage{Playlists: playlists, Error: formError})
+	nav, err := sidebarFor(r, st, "playlists")
+	if err != nil {
+		serverError(w, "list playlists", err)
+		return
+	}
+	renderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})
 }

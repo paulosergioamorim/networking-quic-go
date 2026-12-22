@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,5 +110,37 @@ func TestAdminStatsForgetsClosedConnections(t *testing.T) {
 			t.Fatalf("GET /admin/stats still lists a closed connection:\n%s", body)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+	playlist, err := st.CreatePlaylist(context.Background(), 1, "mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := []string{"/", "/playlists", fmt.Sprintf("/playlists/%d", playlist), "/stats"}
+	body := func(path string) string {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec.Body.String()
+	}
+
+	for _, path := range pages {
+		if strings.Contains(body(path), `href="/admin/stats"`) {
+			t.Errorf("GET %s as a user links to /admin/stats", path)
+		}
+	}
+	if err := st.SetAdmin(context.Background(), "tester", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range pages {
+		if !strings.Contains(body(path), `<a href="/admin/stats">Conexões ativas</a>`) {
+			t.Errorf("GET %s as admin lacks the link to /admin/stats", path)
+		}
+	}
+	if !strings.Contains(body("/admin/stats"), `<a href="/admin/stats" aria-current="page">Conexões ativas</a>`) {
+		t.Error("GET /admin/stats does not mark its link")
 	}
 }

@@ -16,6 +16,12 @@ type connRow struct {
 	Stats      quic.ConnectionStats
 }
 
+// adminStatsPage is what admin_stats.html shows.
+type adminStatsPage struct {
+	Nav   sidebar
+	Conns []connRow
+}
+
 func adminStats(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var rows []connRow
@@ -34,6 +40,11 @@ func adminStats(st *store.Store) http.HandlerFunc {
 		slices.SortFunc(rows, func(a, b connRow) int {
 			return cmp.Or(cmp.Compare(a.User, b.User), cmp.Compare(a.Addr, b.Addr))
 		})
-		render(w, "admin_stats.html", rows)
+		nav, err := sidebarFor(r, st, "admin_stats")
+		if err != nil {
+			serverError(w, "admin stats", err)
+			return
+		}
+		render(w, "admin_stats.html", adminStatsPage{Nav: nav, Conns: rows})
 	}
 }

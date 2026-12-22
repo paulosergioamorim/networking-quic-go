@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 {{- template "head" "Catálogo"}}
 <body class="app">
-	{{- template "sidebar" "catalog"}}
+	{{- template "sidebar" .Nav}}
 	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>Catálogo</h1>
@@ -29,7 +29,7 @@
 								</button>
 							</td>
 							<td>
-								{{if $.Admin}}
+								{{if $.Nav.Admin}}
 									<input class="inline-edit track-title" name="title" value="{{.Title}}" aria-label="Título da música {{.ID}}" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
 									<input class="inline-edit track-artist" name="artist" value="{{.Artist}}" aria-label="Artista da música {{.ID}}" placeholder="Sem artista" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
 								{{else}}

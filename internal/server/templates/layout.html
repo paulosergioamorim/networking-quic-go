@@ -20,9 +20,12 @@
 	<nav class="sidebar" aria-label="Principal">
 		<a class="wordmark" href="/" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">quic fm</a>
 		<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
-			<li><a href="/"{{if eq . "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
-			<li><a href="/playlists"{{if eq . "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
-			<li><a href="/stats"{{if eq . "stats"}} aria-current="page"{{end}}>Conexão</a></li>
+			<li><a href="/"{{if eq .Current "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
+			<li><a href="/playlists"{{if eq .Current "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
+			<li><a href="/stats"{{if eq .Current "stats"}} aria-current="page"{{end}}>Conexão</a></li>
+			{{if .Admin}}
+				<li><a href="/admin/stats"{{if eq .Current "admin_stats"}} aria-current="page"{{end}}>Conexões ativas</a></li>
+			{{end}}
 		</ul>
 		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
 	</nav>
