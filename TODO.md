@@ -68,7 +68,8 @@ semáforo), sessões no `store`.
 
 ### Playlists
 
-- [ ] Criar, listar e renomear só as próprias playlists
+- [x] Criar e listar: cada usuário vê só as próprias playlists
+- [ ] Renomear só as próprias playlists
 - [ ] Apagar a playlist apaga suas faixas
 - [ ] Playlist de outro usuário → `404` (não vaza que existe)
 - [ ] Adicionar música vai para o fim; remover fecha o buraco nas posições
