@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -252,6 +253,40 @@ func TestServeWritesTLSKeyLog(t *testing.T) {
 	if len(conns) != 2 {
 		t.Fatalf("key log holds secrets for %d connections, want 2 (QUIC and TCP):\n%s", len(conns), keyLog.String())
 	}
+}
+
+func TestServeWritesQlogToQLOGDIR(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	dir := t.TempDir()
+	t.Setenv("QLOGDIR", dir)
+	// Registered before serve, so it runs after the server has shut down and
+	// closed its connections, which finishes their qlog files.
+	t.Cleanup(func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			files, _ := filepath.Glob(filepath.Join(dir, "*_server.sqlog"))
+			if len(files) == 1 {
+				if info, err := os.Stat(files[0]); err == nil && info.Size() > 0 {
+					return
+				}
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("QLOGDIR: got server qlog files %v, want one non-empty", files)
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
+	_, udpAddr, pool := serve(t, server.New(st))
+
+	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+	resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", udpAddr, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	transport.Close()
 }
 
 // syncBuffer is a bytes.Buffer safe for the server's concurrent handshakes.
