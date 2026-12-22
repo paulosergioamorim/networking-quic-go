@@ -23,31 +23,7 @@ import (
 
 func TestDragTrack(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	// The page's behaviour is under test, not the transport: HTTP/3 has its own tests.
-	srv := httptest.NewTLSServer(server.New(st))
-	t.Cleanup(srv.Close)
-
-	page := newPage(t, srv.URL)
-	must(t, goTo(page, "/login"))
-	form := page.Locator(`form[action="/register"]`)
-	must(t, form.Locator(`[name=username]`).Fill("ana"))
-	must(t, form.Locator(`[name=password]`).Fill("correct horse battery"))
-	must(t, form.Locator("button").Click())
-	must(t, page.WaitForURL(srv.URL+"/"))
-
-	userID, _, err := st.PasswordHash(ctx, "ana")
-	if err != nil {
-		t.Fatal(err)
-	}
-	playlist, err := st.CreatePlaylist(ctx, userID, "rock")
-	if err != nil {
-		t.Fatal(err)
-	}
+	st, page, userID, playlist := signedIn(t)
 	for _, title := range []string{"a", "b", "c"} {
 		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
@@ -60,7 +36,7 @@ func TestDragTrack(t *testing.T) {
 
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	// Lost if the page reloads or the player is replaced.
-	_, err = page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
+	_, err := page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
 	must(t, err)
 
 	handles := page.Locator(".drag-handle")
@@ -113,6 +89,50 @@ func TestDragTrack(t *testing.T) {
 	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 2))
 	drag(2, 0)
 	wantTitles("rejected move reloads", "a", "b")
+}
+
+// signedIn serves a fresh site, registers a user through the page and gives that
+// user an empty playlist.
+func signedIn(t *testing.T) (st *store.Store, page playwright.Page, userID, playlist int64) {
+	t.Helper()
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	must(t, err)
+	t.Cleanup(func() { st.Close() })
+	// The page's behaviour is under test, not the transport: HTTP/3 has its own tests.
+	srv := httptest.NewTLSServer(server.New(st))
+	t.Cleanup(srv.Close)
+
+	page = newPage(t, srv.URL)
+	must(t, goTo(page, "/login"))
+	form := page.Locator(`form[action="/register"]`)
+	must(t, form.Locator(`[name=username]`).Fill("ana"))
+	must(t, form.Locator(`[name=password]`).Fill("correct horse battery"))
+	must(t, form.Locator("button").Click())
+	must(t, page.WaitForURL(srv.URL+"/"))
+
+	userID, _, err = st.PasswordHash(ctx, "ana")
+	must(t, err)
+	playlist, err = st.CreatePlaylist(ctx, userID, "rock")
+	must(t, err)
+	return st, page, userID, playlist
+}
+
+func TestRenamePlaylist(t *testing.T) {
+	_, page, _, playlist := signedIn(t)
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+
+	rename := func(name, wantSelector string) {
+		t.Helper()
+		must(t, page.Locator(".rename [name=name]").Fill(name))
+		must(t, page.Locator(".rename button").Click())
+		if err := page.Locator(wantSelector).WaitFor(); err != nil {
+			t.Fatalf("rename to %q: %s never showed: %v", name, wantSelector, err)
+		}
+	}
+	rename("metal", `h1:text-is("metal")`)
+	// htmx drops error responses unless told otherwise.
+	rename("   ", `[role=alert]:text-is("Dê um nome à playlist.")`)
 }
 
 func newPage(t *testing.T, baseURL string) playwright.Page {

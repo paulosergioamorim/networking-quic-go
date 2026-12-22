@@ -339,3 +339,62 @@ func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 	}
 	return b.String()
 }
+
+func TestRenamePlaylist(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	send := func(cookies []*http.Cookie, method, path string, form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	path := fmt.Sprintf("/playlists/%d", playlist)
+	name := func(v string) url.Values { return url.Values{"name": {v}} }
+
+	if page := send(ana, http.MethodGet, path, nil).Body.String(); !strings.Contains(page, `hx-put="`+path+`"`) {
+		t.Errorf("playlist page offers no way to rename it: %q", page)
+	}
+
+	steps := []struct {
+		name     string
+		cookies  []*http.Cookie
+		path     string
+		newName  string
+		wantCode int
+		wantBody string
+		wantName string
+	}{
+		{"owner", ana, path, "  Metal ", http.StatusOK, "<h1>Metal</h1>", "Metal"},
+		{"blank", ana, path, "   ", http.StatusUnprocessableEntity, "Dê um nome à playlist.", "Metal"},
+		{"another user", bia, path, "Samba", http.StatusNotFound, "", "Metal"},
+		{"another user, blank", bia, path, "", http.StatusNotFound, "", "Metal"},
+		{"id not a number", ana, "/playlists/abc", "Samba", http.StatusNotFound, "", "Metal"},
+	}
+	for _, step := range steps {
+		rec := send(step.cookies, http.MethodPut, step.path, name(step.newName))
+		if rec.Code != step.wantCode || !strings.Contains(rec.Body.String(), step.wantBody) {
+			t.Errorf("%s: got %d %q, want %d containing %q", step.name, rec.Code, rec.Body.String(), step.wantCode, step.wantBody)
+		}
+		got, err := st.Playlist(ctx, anaID, playlist)
+		if err != nil || got.Name != step.wantName {
+			t.Errorf("%s: stored %+v, err %v; want name %q", step.name, got, err, step.wantName)
+		}
+	}
+}

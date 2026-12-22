@@ -16,6 +16,13 @@
 			<h1>{{.Name}}</h1>
 			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>
 		</header>
+		<form class="new-playlist rename" hx-put="/playlists/{{.ID}}" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
+			<label>Nome <input name="name" value="{{.Name}}" required></label>
+			<button class="btn-secondary">Renomear</button>
+		</form>
+		{{with .Error}}
+			<p class="form-error" role="alert">{{.}}</p>
+		{{end}}
 		{{if .Songs}}
 			<table class="tracks">
 				<thead>

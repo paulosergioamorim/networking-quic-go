@@ -13,9 +13,17 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
+	mux.HandleFunc("PUT /playlists/{id}", renamePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
 	mux.HandleFunc("POST /playlists/{id}/tracks/{position}/move", moveTrack(st))
 	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
+}
+
+const unnamedPlaylist = "Dê um nome à playlist."
+
+// playlistName reads the name field of a playlist form.
+func playlistName(r *http.Request) string {
+	return strings.TrimSpace(r.PostFormValue("name"))
 }
 
 // playlistsPage is what playlists.html shows.
@@ -32,9 +40,9 @@ func listPlaylists(st *store.Store) http.HandlerFunc {
 
 func createPlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		name := strings.TrimSpace(r.PostFormValue("name"))
+		name := playlistName(r)
 		if name == "" {
-			renderPlaylists(w, r, st, http.StatusUnprocessableEntity, "Dê um nome à playlist.")
+			renderPlaylists(w, r, st, http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
 		if _, err := st.CreatePlaylist(r.Context(), sessionUserID(r), name); err != nil {
@@ -50,6 +58,7 @@ type playlistPage struct {
 	ID    int64
 	Name  string
 	Songs []store.Song
+	Error string
 }
 
 func showPlaylist(st *store.Store) http.HandlerFunc {
@@ -59,7 +68,33 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 			notFound(w)
 			return
 		}
-		renderPlaylist(w, r, st, id)
+		renderPlaylist(w, r, st, id, http.StatusOK, "")
+	}
+}
+
+func renamePlaylist(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		if !ok {
+			notFound(w)
+			return
+		}
+		name := playlistName(r)
+		if name == "" {
+			// Someone else's playlist is still a 404 here.
+			renderPlaylist(w, r, st, id, http.StatusUnprocessableEntity, unnamedPlaylist)
+			return
+		}
+		err := st.RenamePlaylist(r.Context(), sessionUserID(r), id, name)
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(w)
+			return
+		}
+		if err != nil {
+			serverError(w, "rename playlist", err)
+			return
+		}
+		renderPlaylist(w, r, st, id, http.StatusOK, "")
 	}
 }
 
@@ -81,7 +116,7 @@ func removeTrack(st *store.Store) http.HandlerFunc {
 			serverError(w, "remove track", err)
 			return
 		}
-		renderPlaylist(w, r, st, id)
+		renderPlaylist(w, r, st, id, http.StatusOK, "")
 	}
 }
 
@@ -104,11 +139,11 @@ func moveTrack(st *store.Store) http.HandlerFunc {
 			serverError(w, "move track", err)
 			return
 		}
-		renderPlaylist(w, r, st, id)
+		renderPlaylist(w, r, st, id, http.StatusOK, "")
 	}
 }
 
-func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64) {
+func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64, code int, formError string) {
 	playlist, err := st.Playlist(r.Context(), sessionUserID(r), id)
 	var songs []store.Song
 	if err == nil {
@@ -122,7 +157,7 @@ func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id 
 		serverError(w, "show playlist", err)
 		return
 	}
-	render(w, "playlist.html", playlistPage{ID: id, Name: playlist.Name, Songs: songs})
+	renderStatus(w, code, "playlist.html", playlistPage{ID: id, Name: playlist.Name, Songs: songs, Error: formError})
 }
 
 // addToPlaylist answers with a fragment that htmx puts in the song's row, so the
