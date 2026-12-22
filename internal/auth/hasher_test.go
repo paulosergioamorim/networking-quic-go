@@ -58,3 +58,21 @@ func TestVerifyMissingCostsASlot(t *testing.T) {
 		t.Errorf("VerifyMissing with every slot taken: got %v, want context.Canceled", err)
 	}
 }
+
+func TestHasherNeedsRehashBelowItsParams(t *testing.T) {
+	weak := auth.Params{MemoryKiB: 8 * 1024, Time: 1, Threads: 1}
+	encoded, err := auth.Hash("password", weak)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		params auth.Params
+		want   bool
+	}{{weak, false}, {auth.DefaultParams, true}} {
+		got, err := auth.NewHasher(tt.params, auth.NewSemaphore(1)).NeedsRehash(encoded)
+		if err != nil || got != tt.want {
+			t.Errorf("NeedsRehash under %+v: got %v, err %v; want %v", tt.params, got, err, tt.want)
+		}
+	}
+}

@@ -41,3 +41,9 @@ func (h *Hasher) VerifyMissing(ctx context.Context, password string) error {
 	_, err := h.Verify(ctx, password, h.decoy)
 	return err
 }
+
+// NeedsRehash reports whether encoded is weaker than what h produces. It only
+// parses, so it takes no semaphore slot.
+func (h *Hasher) NeedsRehash(encoded string) (bool, error) {
+	return NeedsRehash(encoded, h.params)
+}
