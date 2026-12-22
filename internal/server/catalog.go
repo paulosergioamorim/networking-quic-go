@@ -69,7 +69,7 @@ func audio(st *store.Store) http.HandlerFunc {
 	}
 }
 
-// pathID parses the {id} path wildcard as a song id.
+// pathID parses the {id} path wildcard, a row id.
 func pathID(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	return id, err == nil

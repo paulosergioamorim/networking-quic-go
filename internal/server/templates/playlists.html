@@ -24,7 +24,7 @@
 		{{if .Playlists}}
 			<ul class="playlists">
 				{{range .Playlists}}
-					<li>{{.Name}}</li>
+					<li><a href="/playlists/{{.ID}}">{{.Name}}</a></li>
 				{{end}}
 			</ul>
 		{{else}}

@@ -239,6 +239,13 @@ code {
 	font-weight: 600;
 }
 
+.playlists a {
+	display: block;
+	text-decoration: none;
+}
+
+.playlists a:hover { color: var(--amber); }
+
 /* Play bar. */
 
 .playbar {

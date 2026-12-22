@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/ncruces/go-sqlite3"
@@ -23,6 +25,20 @@ func (s *Store) CreatePlaylist(ctx context.Context, userID int64, name string) (
 		return 0, fmt.Errorf("create playlist %q: %w", name, err)
 	}
 	return id, nil
+}
+
+// Playlist returns playlist id of userID, or ErrNotFound.
+func (s *Store) Playlist(ctx context.Context, userID, id int64) (Playlist, error) {
+	p := Playlist{ID: id}
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM playlists WHERE id = ? AND user_id = ?`, id, userID).
+		Scan(&p.Name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Playlist{}, fmt.Errorf("playlist %d: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return Playlist{}, fmt.Errorf("playlist %d: %w", id, err)
+	}
+	return p, nil
 }
 
 // Playlists lists the playlists of userID in creation order.

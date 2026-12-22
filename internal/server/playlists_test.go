@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestCreateAndListOwnPlaylists(t *testing.T) {
@@ -69,5 +71,60 @@ func TestCreatePlaylistWithoutName(t *testing.T) {
 	}
 	if got, err := st.Playlists(context.Background(), id); err != nil || len(got) != 0 {
 		t.Errorf("Playlists after rejected names: got %+v, err %v; want none", got, err)
+	}
+}
+
+func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Primeira", "Segunda"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	get := func(cookies []*http.Cookie, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	path := fmt.Sprintf("/playlists/%d", playlist)
+
+	page := get(ana, path)
+	body := page.Body.String()
+	first, second := strings.Index(body, "Primeira"), strings.Index(body, "Segunda")
+	if page.Code != http.StatusOK || !strings.Contains(body, "Rock de estrada") || first < 0 || second < first {
+		t.Fatalf("GET %s as its owner: got %d %q, want 200 with the name and both songs in order", path, page.Code, body)
+	}
+	if list := get(ana, "/playlists").Body.String(); !strings.Contains(list, `href="`+path+`"`) {
+		t.Errorf("/playlists does not link to %s: %q", path, list)
+	}
+
+	// Someone else's playlist must look exactly like one that does not exist.
+	missing := get(bia, fmt.Sprintf("/playlists/%d", playlist+1))
+	for _, p := range []string{path, "/playlists/abc"} {
+		rec := get(bia, p)
+		if rec.Code != http.StatusNotFound || rec.Body.String() != missing.Body.String() {
+			t.Errorf("GET %s as another user: got %d %q, want the 404 page", p, rec.Code, rec.Body.String())
+		}
 	}
 }
