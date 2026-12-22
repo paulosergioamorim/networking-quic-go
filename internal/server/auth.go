@@ -33,11 +33,12 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			serverError(w, "register", err)
 			return
 		}
-		if _, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash); err != nil {
+		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
+		if err != nil {
 			serverError(w, "register", err)
 			return
 		}
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		startSession(w, r, st, id)
 	}
 }
 
@@ -61,22 +62,28 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			http.Error(w, "usuário ou senha inválidos", http.StatusUnauthorized)
 			return
 		}
-		token, err := st.CreateSession(r.Context(), id, sessionTTL)
-		if err != nil {
-			serverError(w, "login", err)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{
-			Name:     sessionCookie,
-			Value:    token,
-			Path:     "/",
-			MaxAge:   int(sessionTTL / time.Second),
-			HttpOnly: true,
-			Secure:   true,
-			SameSite: http.SameSiteLaxMode,
-		})
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		startSession(w, r, st, id)
 	}
+}
+
+// startSession logs userID in: it opens a session, sets its cookie and
+// redirects to the catalog.
+func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userID int64) {
+	token, err := st.CreateSession(r.Context(), userID, sessionTTL)
+	if err != nil {
+		serverError(w, "start session", err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(sessionTTL / time.Second),
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // requireSession lets through requests carrying a live session cookie and

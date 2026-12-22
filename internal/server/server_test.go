@@ -98,7 +98,7 @@ func TestRegisterLoginListsCatalogOverHTTP3(t *testing.T) {
 	resp, err = client.Get(base + "/login")
 	expect(resp, err, http.StatusOK, "", `action="/register"`)
 	resp, err = client.PostForm(base+"/register", credentials)
-	expect(resp, err, http.StatusSeeOther, "/login", "")
+	expect(resp, err, http.StatusSeeOther, "/", "")
 	resp, err = client.PostForm(base+"/login", credentials)
 	expect(resp, err, http.StatusSeeOther, "/", "")
 	resp, err = client.Get(base + "/")
