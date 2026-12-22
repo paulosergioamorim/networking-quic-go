@@ -62,3 +62,31 @@ func TestLoginRehashesWeakHash(t *testing.T) {
 		t.Fatalf("hash after login: %q, stale %v, err %v; want current parameters", hash, stale, err)
 	}
 }
+
+// htmx's requests are XHRs, which follow a 303 by themselves and would put the
+// login page inside the current one.
+func TestExpiredSessionSendsHTMXToLogin(t *testing.T) {
+	h := newSite(t)
+	for _, tt := range []struct {
+		name     string
+		htmx     bool
+		code     int
+		redirect string // HX-Redirect
+		location string
+	}{
+		{"htmx", true, http.StatusUnauthorized, "/login", ""},
+		{"browser", false, http.StatusSeeOther, "", "/login"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/playlists", nil)
+		req.AddCookie(&http.Cookie{Name: "session", Value: "expired"})
+		if tt.htmx {
+			req.Header.Set("HX-Request", "true")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tt.code || rec.Header().Get("HX-Redirect") != tt.redirect || rec.Header().Get("Location") != tt.location {
+			t.Errorf("%s: got %d HX-Redirect %q Location %q, want %d %q %q", tt.name, rec.Code,
+				rec.Header().Get("HX-Redirect"), rec.Header().Get("Location"), tt.code, tt.redirect, tt.location)
+		}
+	}
+}

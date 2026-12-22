@@ -179,6 +179,12 @@ func requireSession(st *store.Store, h http.Handler) http.Handler {
 			userID, err = st.SessionUser(r.Context(), c.Value)
 		}
 		if errors.Is(err, http.ErrNoCookie) || errors.Is(err, store.ErrNotFound) {
+			if r.Header.Get("HX-Request") == "true" {
+				// The XHR would follow a 303 itself; htmx has to move the window.
+				w.Header().Set("HX-Redirect", "/login")
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}

@@ -12,3 +12,11 @@ for (const moved of ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:h
 		}
 	});
 }
+
+// Back fetches the page without reading HX-Redirect, and follows the redirect of
+// an expired session by itself.
+document.addEventListener("htmx:historyCacheMissLoad", (event) => {
+	if (new URL(event.detail.xhr.responseURL).pathname === "/login") {
+		location.assign("/login");
+	}
+});

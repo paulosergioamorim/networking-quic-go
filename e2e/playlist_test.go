@@ -376,6 +376,34 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 	}
 }
 
+func TestExpiredSessionLeadsToLogin(t *testing.T) {
+	for name, leave := range map[string]func(playwright.Page) error{
+		"a link": func(page playwright.Page) error {
+			return page.Locator(`.nav a:text-is("Catálogo")`).Click()
+		},
+		"the back button": func(page playwright.Page) error {
+			_, err := page.GoBack()
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, page, _, _ := signedIn(t)
+			must(t, goTo(page, "/"))
+			must(t, page.Locator(`.nav a:text-is("Playlists")`).Click())
+			must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
+
+			must(t, page.Context().ClearCookies())
+			must(t, leave(page))
+
+			// The whole window, not the login page inside the old one.
+			err := page.Locator("body.gate").WaitFor()
+			if n, _ := page.Locator(".sidebar").Count(); err != nil || n != 0 || !strings.HasSuffix(page.URL(), "/login") {
+				t.Fatalf("got %s with %d sidebars, err %v; want the login page alone", page.URL(), n, err)
+			}
+		})
+	}
+}
+
 func newPage(t *testing.T, baseURL string) playwright.Page {
 	t.Helper()
 	pw, err := playwright.Run()
