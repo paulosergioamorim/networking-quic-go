@@ -91,3 +91,16 @@ func TestSidebarLinksToStats(t *testing.T) {
 		}
 	}
 }
+
+// The panel replaces itself, so that over TCP it also notices the move to HTTP/3.
+func TestStatsPanelRefreshesItself(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/stats", nil))
+
+	const panel = `<div id="stats" hx-get="/stats" hx-trigger="every 2s" hx-select="#stats" hx-swap="outerHTML">`
+	if !strings.Contains(rec.Body.String(), panel) {
+		t.Fatalf("GET /stats lacks %s:\n%s", panel, rec.Body.String())
+	}
+}
