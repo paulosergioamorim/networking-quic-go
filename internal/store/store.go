@@ -1,0 +1,155 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"io"
+	"net/url"
+
+	"github.com/ncruces/go-sqlite3"
+	"github.com/ncruces/go-sqlite3/driver"
+)
+
+// song_data.song_id is an INTEGER PRIMARY KEY, so it aliases the rowid that
+// incremental blob I/O addresses rows by.
+const schema = `
+CREATE TABLE IF NOT EXISTS songs (
+	id     INTEGER PRIMARY KEY,
+	title  TEXT NOT NULL,
+	artist TEXT NOT NULL,
+	mime   TEXT NOT NULL,
+	size   INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS song_data (
+	song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
+	data    BLOB NOT NULL
+);
+`
+
+type Store struct {
+	db *sql.DB
+}
+
+type Song struct {
+	Title  string
+	Artist string
+	Mime   string
+}
+
+func Open(path string) (*Store, error) {
+	dsn := url.URL{
+		Scheme:   "file",
+		OmitHost: true,
+		Path:     path,
+		RawQuery: "_pragma=journal_mode(wal)&_pragma=foreign_keys(on)&_pragma=busy_timeout(5000)",
+	}
+	db, err := driver.Open(dsn.String())
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("create schema: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// AddSong stores song with the size bytes read from data. The audio is copied
+// into the blob incrementally, never held whole in memory.
+func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int64) (id int64, err error) {
+	err = s.raw(ctx, func(c *sqlite3.Conn) (err error) {
+		tx, err := c.BeginImmediate()
+		if err != nil {
+			return err
+		}
+		defer tx.End(&err)
+
+		stmt, _, err := c.Prepare(`INSERT INTO songs (title, artist, mime, size) VALUES (?, ?, ?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+		stmt.BindText(1, song.Title)
+		stmt.BindText(2, song.Artist)
+		stmt.BindText(3, song.Mime)
+		stmt.BindInt64(4, size)
+		if err := stmt.Exec(); err != nil {
+			return err
+		}
+		id = c.LastInsertRowID()
+
+		zero, _, err := c.Prepare(`INSERT INTO song_data (song_id, data) VALUES (?, ?)`)
+		if err != nil {
+			return err
+		}
+		defer zero.Close()
+		zero.BindInt64(1, id)
+		zero.BindZeroBlob(2, size)
+		if err := zero.Exec(); err != nil {
+			return err
+		}
+
+		blob, err := c.OpenBlob("main", "song_data", "data", id, true)
+		if err != nil {
+			return err
+		}
+		defer blob.Close()
+		if _, err := io.Copy(blob, io.LimitReader(data, size)); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("add song %q: %w", song.Title, err)
+	}
+	return id, nil
+}
+
+// WithAudio calls fn with the audio of song id. The reader is only valid
+// during fn: the blob is bound to a connection held for fn's duration.
+func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, audio io.ReadSeeker) error) error {
+	err := s.raw(ctx, func(c *sqlite3.Conn) error {
+		stmt, _, err := c.Prepare(`SELECT mime FROM songs WHERE id = ?`)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+		stmt.BindInt64(1, id)
+		if !stmt.Step() {
+			if err := stmt.Err(); err != nil {
+				return err
+			}
+			return fmt.Errorf("song not found")
+		}
+		mime := stmt.ColumnText(0)
+
+		blob, err := c.OpenBlob("main", "song_data", "data", id, false)
+		if err != nil {
+			return err
+		}
+		defer blob.Close()
+		return fn(mime, blob)
+	})
+	if err != nil {
+		return fmt.Errorf("audio of song %d: %w", id, err)
+	}
+	return nil
+}
+
+// raw runs fn on a pooled connection's low-level handle, which blob I/O needs.
+// database/sql forbids using the handle after fn returns.
+func (s *Store) raw(ctx context.Context, fn func(*sqlite3.Conn) error) error {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return conn.Raw(func(dc any) error {
+		return fn(dc.(driver.Conn).Raw())
+	})
+}
