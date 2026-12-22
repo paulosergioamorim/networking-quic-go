@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -12,6 +13,7 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
+	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
 }
 
 // playlistsPage is what playlists.html shows.
@@ -68,6 +70,33 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 			return
 		}
 		render(w, "playlist.html", playlistPage{Name: playlist.Name, Songs: songs})
+	}
+}
+
+// addToPlaylist answers with a fragment that htmx puts in the song's row, so the
+// page, and the music with it, stays.
+func addToPlaylist(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		songID, ok := pathID(r)
+		playlistID, err := strconv.ParseInt(r.PostFormValue("playlist"), 10, 64)
+		if !ok || err != nil {
+			notFound(w)
+			return
+		}
+		err = st.AddToPlaylist(r.Context(), sessionUserID(r), playlistID, songID)
+		var playlist store.Playlist
+		if err == nil {
+			playlist, err = st.Playlist(r.Context(), sessionUserID(r), playlistID)
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(w)
+			return
+		}
+		if err != nil {
+			serverError(w, "add to playlist", err)
+			return
+		}
+		render(w, "added.html", playlist.Name)
 	}
 }
 

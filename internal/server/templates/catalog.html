@@ -12,19 +12,22 @@
 	<main id="content" class="stage">
 		<header class="stage-header">
 			<h1>Catálogo</h1>
-			<p class="stage-meta">{{len .}} {{if eq (len .) 1}}música{{else}}músicas{{end}}</p>
+			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>
 		</header>
-		{{if .}}
+		{{if .Songs}}
 			<table class="tracks">
 				<thead>
 					<tr>
 						<th scope="col" class="col-num">#</th>
 						<th scope="col">Título</th>
 						<th scope="col" class="col-time">Duração</th>
+						{{if .Playlists}}
+							<th scope="col" class="col-add">Playlist</th>
+						{{end}}
 					</tr>
 				</thead>
 				<tbody>
-					{{range $i, $s := .}}
+					{{range $i, $s := .Songs}}
 						<tr>
 							<td class="col-num">
 								<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player/{{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
@@ -33,6 +36,19 @@
 							</td>
 							<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
 							<td class="col-time">{{duration .Duration}}</td>
+							{{if $.Playlists}}
+								<td class="col-add">
+									<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
+										<select name="playlist" aria-label="Playlist para {{.Title}}">
+											{{range $.Playlists}}
+												<option value="{{.ID}}">{{.Name}}</option>
+											{{end}}
+										</select>
+										<button>Adicionar</button>
+										<output></output>
+									</form>
+								</td>
+							{{end}}
 						</tr>
 					{{end}}
 				</tbody>

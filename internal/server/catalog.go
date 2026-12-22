@@ -16,6 +16,12 @@ func addCatalogRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /songs/{id}/audio", audio(st))
 }
 
+// catalogPage is what catalog.html shows.
+type catalogPage struct {
+	Songs     []store.Song
+	Playlists []store.Playlist // of the user, to add songs to
+}
+
 func catalog(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		songs, err := st.Songs(r.Context())
@@ -23,7 +29,12 @@ func catalog(st *store.Store) http.HandlerFunc {
 			serverError(w, "list songs", err)
 			return
 		}
-		render(w, "catalog.html", songs)
+		playlists, err := st.Playlists(r.Context(), sessionUserID(r))
+		if err != nil {
+			serverError(w, "list playlists", err)
+			return
+		}
+		render(w, "catalog.html", catalogPage{Songs: songs, Playlists: playlists})
 	}
 }
 

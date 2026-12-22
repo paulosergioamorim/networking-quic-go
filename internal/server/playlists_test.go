@@ -128,3 +128,72 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestAddSongToPlaylistFromCatalog(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	song, _, err := st.AddSong(ctx, store.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	send := func(cookies []*http.Cookie, method, path string, form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	path := fmt.Sprintf("/songs/%d/playlists", song)
+	chosen := url.Values{"playlist": {fmt.Sprint(playlist)}}
+
+	catalog := send(ana, http.MethodGet, "/", nil).Body.String()
+	option := fmt.Sprintf(`<option value="%d">Rock de estrada</option>`, playlist)
+	if !strings.Contains(catalog, `hx-post="`+path+`"`) || !strings.Contains(catalog, option) {
+		t.Errorf("ana's catalog offers no way to add to the playlist: %q", catalog)
+	}
+	if others := send(bia, http.MethodGet, "/", nil).Body.String(); strings.Contains(others, "Rock de estrada") || strings.Contains(others, "hx-post") {
+		t.Errorf("bia's catalog, with no playlists of her own: %q", others)
+	}
+
+	added := send(ana, http.MethodPost, path, chosen)
+	if added.Code != http.StatusOK || !strings.Contains(added.Body.String(), "Adicionada a Rock de estrada") {
+		t.Errorf("POST %s: got %d %q, want 200 naming the playlist", path, added.Code, added.Body.String())
+	}
+
+	rejected := []struct {
+		name    string
+		cookies []*http.Cookie
+		path    string
+		form    url.Values
+	}{
+		{"another user's playlist", bia, path, chosen},
+		{"unknown song", ana, fmt.Sprintf("/songs/%d/playlists", song+1), chosen},
+		{"song id not a number", ana, "/songs/abc/playlists", chosen},
+		{"no playlist chosen", ana, path, url.Values{}},
+	}
+	for _, tt := range rejected {
+		if rec := send(tt.cookies, http.MethodPost, tt.path, tt.form); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", tt.name, rec.Code)
+		}
+	}
+
+	songs, err := st.PlaylistSongs(ctx, anaID, playlist)
+	if err != nil || len(songs) != 1 || songs[0].ID != song {
+		t.Errorf("PlaylistSongs: got %+v, err %v; want the one added song", songs, err)
+	}
+}

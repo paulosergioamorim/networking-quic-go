@@ -246,6 +246,34 @@ code {
 
 .playlists a:hover { color: var(--amber); }
 
+.tracks .col-add { width: 1%; white-space: nowrap; }
+
+.add-to {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.add-to select,
+.add-to button {
+	padding: 0.25rem 0.5rem;
+	border: 1px solid var(--wing);
+	border-radius: 6px;
+	font: inherit;
+	font-size: 0.875rem;
+	color: var(--chalk);
+	background: var(--wing);
+}
+
+.add-to select { max-width: 12rem; }
+.add-to button { cursor: pointer; }
+.add-to button:hover { border-color: var(--smoke); }
+
+.add-to output {
+	font-size: 0.875rem;
+	color: var(--amber);
+}
+
 /* Play bar. */
 
 .playbar {
