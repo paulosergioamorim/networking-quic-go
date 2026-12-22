@@ -135,15 +135,8 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64
 		}
 		defer tx.End(&err)
 
-		found, err := queryRow(c, `
-			SELECT 1 FROM playlist_songs ps JOIN playlists p ON p.id = ps.playlist_id
-			WHERE p.id = ? AND p.user_id = ? AND ps.position = ?`,
-			func(*sqlite3.Stmt) {}, playlistID, userID, position)
-		if err != nil {
+		if err := requireTrack(c, userID, playlistID, position); err != nil {
 			return err
-		}
-		if !found {
-			return ErrNotFound
 		}
 		// Songs move back and the last row goes, so no position is rewritten and
 		// the primary key cannot collide halfway through.
@@ -163,6 +156,58 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64
 	})
 	if err != nil {
 		return fmt.Errorf("remove track %d of playlist %d: %w", position, playlistID, err)
+	}
+	return nil
+}
+
+// MoveInPlaylist moves the track at position from to position to in playlist
+// playlistID of userID, shifting the ones in between. It returns ErrNotFound if
+// either position has no track or the playlist is not the user's.
+func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, from, to int) error {
+	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
+		tx, err := c.BeginImmediate()
+		if err != nil {
+			return err
+		}
+		defer tx.End(&err)
+
+		for _, position := range []int{from, to} {
+			if err := requireTrack(c, userID, playlistID, position); err != nil {
+				return err
+			}
+		}
+		// Rows keep their position and the songs rotate: each row between the
+		// two ends takes the song of its neighbour on the far side from to.
+		step := 1
+		if to < from {
+			step = -1
+		}
+		return exec(c, `
+			UPDATE playlist_songs AS ps SET song_id = src.song_id
+			FROM playlist_songs AS src
+			WHERE ps.playlist_id = ?1 AND ps.position BETWEEN min(?2, ?3) AND max(?2, ?3)
+				AND src.playlist_id = ps.playlist_id
+				AND src.position = CASE ps.position WHEN ?3 THEN ?2 ELSE ps.position + ?4 END`,
+			playlistID, from, to, step)
+	})
+	if err != nil {
+		return fmt.Errorf("move track %d to %d in playlist %d: %w", from, to, playlistID, err)
+	}
+	return nil
+}
+
+// requireTrack returns ErrNotFound unless userID owns playlist playlistID and it
+// has a track at position.
+func requireTrack(c *sqlite3.Conn, userID, playlistID int64, position int) error {
+	found, err := queryRow(c, `
+		SELECT 1 FROM playlist_songs ps JOIN playlists p ON p.id = ps.playlist_id
+		WHERE p.id = ? AND p.user_id = ? AND ps.position = ?`,
+		func(*sqlite3.Stmt) {}, playlistID, userID, position)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrNotFound
 	}
 	return nil
 }

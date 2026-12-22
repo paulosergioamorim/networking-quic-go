@@ -197,19 +197,6 @@ func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	titles := func() string {
-		t.Helper()
-		songs, err := st.PlaylistSongs(ctx, ana, playlist)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var b strings.Builder
-		for _, song := range songs {
-			b.WriteString(song.Title)
-		}
-		return b.String()
-	}
-
 	steps := []struct {
 		name     string
 		userID   int64
@@ -231,8 +218,75 @@ func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
 		if !errors.Is(err, step.wantErr) {
 			t.Errorf("%s: got err %v, want %v", step.name, err, step.wantErr)
 		}
-		if got := titles(); got != step.want {
+		if got := playlistTitles(t, st, ana, playlist); got != step.want {
 			t.Errorf("%s: got %q, want %q", step.name, got, step.want)
 		}
 	}
+}
+
+func TestMoveInPlaylist(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var songs []int64
+	for _, title := range []string{"a", "b", "c", "d"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		songs = append(songs, song)
+	}
+
+	tests := []struct {
+		name     string
+		userID   int64
+		from, to int
+		wantErr  error
+		want     string
+	}{
+		{"forward", ana, 0, 2, nil, "bcad"},
+		{"backward", ana, 2, 0, nil, "cabd"},
+		{"end to end", ana, 0, 3, nil, "bcda"},
+		{"neighbours", ana, 1, 2, nil, "acbd"},
+		{"same place", ana, 1, 1, nil, "abcd"},
+		{"another user", bia, 0, 2, store.ErrNotFound, "abcd"},
+		{"from past the end", ana, 4, 0, store.ErrNotFound, "abcd"},
+		{"to past the end", ana, 0, 4, store.ErrNotFound, "abcd"},
+		{"negative position", ana, -1, 0, store.ErrNotFound, "abcd"},
+	}
+	for _, tt := range tests {
+		playlist, err := st.CreatePlaylist(ctx, ana, tt.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, song := range songs {
+			if err := st.AddToPlaylist(ctx, ana, playlist, song); err != nil {
+				t.Fatal(err)
+			}
+		}
+		err = st.MoveInPlaylist(ctx, tt.userID, playlist, tt.from, tt.to)
+		if !errors.Is(err, tt.wantErr) {
+			t.Errorf("%s: got err %v, want %v", tt.name, err, tt.wantErr)
+		}
+		if got := playlistTitles(t, st, ana, playlist); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// playlistTitles concatenates the song titles of a playlist in playing order.
+func playlistTitles(t *testing.T, st *store.Store, userID, playlistID int64) string {
+	t.Helper()
+	songs, err := st.PlaylistSongs(context.Background(), userID, playlistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, song := range songs {
+		b.WriteString(song.Title)
+	}
+	return b.String()
 }
