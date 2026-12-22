@@ -6,12 +6,17 @@
 <script src="/static/htmx.min.js"></script>
 </head>
 <body>
+<main id="content">
 <h1>Catálogo</h1>
 <table>
-<thead><tr><th>Título</th><th>Artista</th><th>Duração</th></tr></thead>
+<thead><tr><th></th><th>Título</th><th>Artista</th><th>Duração</th></tr></thead>
 <tbody>
-{{range .}}<tr><td>{{.Title}}</td><td>{{.Artist}}</td><td>{{duration .Duration}}</td></tr>
+{{range .}}<tr><td><button hx-get="/player/{{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar">▶</button></td><td>{{.Title}}</td><td>{{.Artist}}</td><td>{{duration .Duration}}</td></tr>
 {{end}}</tbody>
 </table>
+</main>
+<footer>
+<audio id="player" controls></audio>
+</footer>
 </body>
 </html>

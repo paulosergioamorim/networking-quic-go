@@ -172,6 +172,27 @@ func TestHTMXServedFromBinary(t *testing.T) {
 	}
 }
 
+func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+
+	rec := httptest.NewRecorder()
+	server.New(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+
+	if n := strings.Count(body, "<audio"); n != 1 {
+		t.Fatalf("GET /: got %d <audio> elements, want 1", n)
+	}
+	// htmx swaps <main> when navigating; the player must sit outside it to keep playing.
+	audio, mainStart, mainEnd := strings.Index(body, `<audio id="player"`), strings.Index(body, "<main"), strings.Index(body, "</main>")
+	if audio < 0 || mainStart < 0 || mainEnd < 0 || (mainStart < audio && audio < mainEnd) {
+		t.Fatalf("GET /: want <audio id=\"player\"> outside <main>; got audio at %d, main at %d-%d", audio, mainStart, mainEnd)
+	}
+	play := fmt.Sprintf(`hx-get="/player/%d" hx-target="#player" hx-swap="outerHTML"`, id)
+	if !strings.Contains(body, play) {
+		t.Fatalf("GET /: no control with %s", play)
+	}
+}
+
 // storeWithSong opens a fresh store holding a single song with the given audio.
 func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	t.Helper()
