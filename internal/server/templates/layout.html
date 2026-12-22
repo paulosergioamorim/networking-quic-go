@@ -22,6 +22,7 @@
 		<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 			<li><a href="/"{{if eq . "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
 			<li><a href="/playlists"{{if eq . "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
+			<li><a href="/stats"{{if eq . "stats"}} aria-current="page"{{end}}>Conexão</a></li>
 		</ul>
 		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
 	</nav>

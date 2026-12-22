@@ -113,7 +113,7 @@ semáforo), sessões no `store`.
 - [x] Por TCP, a página avisa que a conexão caiu no fallback
 - [ ] Mostra RTT mínimo, suavizado, último e desvio; bytes e pacotes enviados, recebidos e perdidos
 - [ ] O painel se atualiza sozinho (`hx-trigger="every 2s"`)
-- [ ] Link para `/stats` na barra lateral
+- [x] Link para `/stats` na barra lateral
 
 ### /admin/stats
 

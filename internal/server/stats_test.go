@@ -59,3 +59,19 @@ func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 		t.Errorf("GET /stats over HTTP/3 warns of a TCP fallback:\n%s", body)
 	}
 }
+
+func TestSidebarLinksToStats(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+
+	for path, link := range map[string]string{
+		"/":          `<a href="/stats">Conexão</a>`,
+		"/playlists": `<a href="/stats">Conexão</a>`,
+		"/stats":     `<a href="/stats" aria-current="page">Conexão</a>`,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if !strings.Contains(rec.Body.String(), link) {
+			t.Errorf("GET %s lacks %s", path, link)
+		}
+	}
+}
