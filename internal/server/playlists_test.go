@@ -260,3 +260,82 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 		t.Errorf("DELETE %s0: got %d %q, want 200 with the page without the first track", tracks, removed.Code, body)
 	}
 }
+
+func TestMoveTrackOfPlaylist(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	move := func(cookies []*http.Cookie, path string, form url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	path := fmt.Sprintf("/playlists/%d/tracks/0/move", playlist)
+	to := func(v string) url.Values { return url.Values{"to": {v}} }
+
+	rejected := []struct {
+		name    string
+		cookies []*http.Cookie
+		path    string
+		form    url.Values
+	}{
+		{"another user", bia, path, to("2")},
+		{"from past the end", ana, fmt.Sprintf("/playlists/%d/tracks/3/move", playlist), to("0")},
+		{"to past the end", ana, path, to("3")},
+		{"from not a number", ana, fmt.Sprintf("/playlists/%d/tracks/abc/move", playlist), to("0")},
+		{"no destination", ana, path, url.Values{}},
+		{"playlist id not a number", ana, "/playlists/abc/tracks/0/move", to("2")},
+	}
+	for _, tt := range rejected {
+		if rec := move(tt.cookies, tt.path, tt.form); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", tt.name, rec.Code)
+		}
+	}
+
+	moved := move(ana, path, to("2"))
+	if moved.Code != http.StatusOK || !strings.Contains(moved.Body.String(), `id="content"`) {
+		t.Errorf("POST %s: got %d %q, want 200 with the updated page", path, moved.Code, moved.Body.String())
+	}
+	if got := titles(t, st, anaID, playlist); got != "bca" {
+		t.Errorf("playlist after moving 0 to 2: got %q, want %q", got, "bca")
+	}
+}
+
+// titles concatenates the song titles of a playlist in playing order.
+func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
+	t.Helper()
+	songs, err := st.PlaylistSongs(context.Background(), userID, playlistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, song := range songs {
+		b.WriteString(song.Title)
+	}
+	return b.String()
+}

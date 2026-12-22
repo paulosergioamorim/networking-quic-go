@@ -14,6 +14,7 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
+	mux.HandleFunc("POST /playlists/{id}/tracks/{position}/move", moveTrack(st))
 	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
 }
 
@@ -78,6 +79,29 @@ func removeTrack(st *store.Store) http.HandlerFunc {
 		}
 		if err != nil {
 			serverError(w, "remove track", err)
+			return
+		}
+		renderPlaylist(w, r, st, id)
+	}
+}
+
+// moveTrack moves the track at {position} to the position in the field "to".
+func moveTrack(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		from, fromErr := strconv.Atoi(r.PathValue("position"))
+		to, toErr := strconv.Atoi(r.PostFormValue("to"))
+		if !ok || fromErr != nil || toErr != nil {
+			notFound(w)
+			return
+		}
+		err := st.MoveInPlaylist(r.Context(), sessionUserID(r), id, from, to)
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(w)
+			return
+		}
+		if err != nil {
+			serverError(w, "move track", err)
 			return
 		}
 		renderPlaylist(w, r, st, id)

@@ -76,7 +76,8 @@ semáforo), sessões no `store`.
 - [x] `GET /playlists/{id}` mostra as faixas; playlist de outro usuário → `404` (não vaza que existe)
 - [x] Adicionar uma música do catálogo à playlist
 - [x] Remover uma faixa
-- [ ] Mover uma faixa
+- [x] Mover uma faixa (rota)
+- [ ] Arrastar uma faixa na página da playlist (SortableJS)
 - [ ] Renomear a playlist
 - [ ] Apagar a playlist
 - [x] Adicionar música vai para o fim (só na própria playlist)
