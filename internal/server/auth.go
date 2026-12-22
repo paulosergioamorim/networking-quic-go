@@ -17,6 +17,15 @@ const (
 	maxConcurrentHashes = 10
 )
 
+func addAuthRoutes(mux *http.ServeMux, st *store.Store) {
+	hasher := auth.NewHasher(auth.DefaultParams, auth.NewSemaphore(maxConcurrentHashes))
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		render(w, "login.html", nil)
+	})
+	mux.HandleFunc("POST /register", register(st, hasher))
+	mux.HandleFunc("POST /login", login(st, hasher))
+}
+
 func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		hash, err := hasher.Hash(r.Context(), r.PostFormValue("password"))
