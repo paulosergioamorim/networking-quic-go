@@ -7,32 +7,34 @@
 		<header class="stage-header">
 			<h1>Conexões ativas</h1>
 		</header>
-		{{if .Conns}}
-			<table class="tracks">
-				<thead>
-					<tr>
-						<th scope="col">Usuário</th>
-						<th scope="col">Endereço</th>
-						<th scope="col">RTT</th>
-						<th scope="col">Bytes enviados</th>
-						<th scope="col">Bytes recebidos</th>
-					</tr>
-				</thead>
-				<tbody>
-					{{range .Conns}}
+		<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">
+			{{if .Conns}}
+				<table class="tracks">
+					<thead>
 						<tr>
-							<td>{{or .User "—"}}</td>
-							<td>{{.Addr}}</td>
-							<td>{{millis .Stats.SmoothedRTT}}</td>
-							<td>{{.Stats.BytesSent}}</td>
-							<td>{{.Stats.BytesReceived}}</td>
+							<th scope="col">Usuário</th>
+							<th scope="col">Endereço</th>
+							<th scope="col">RTT</th>
+							<th scope="col">Bytes enviados</th>
+							<th scope="col">Bytes recebidos</th>
 						</tr>
-					{{end}}
-				</tbody>
-			</table>
-		{{else}}
-			<p class="empty">Nenhuma conexão QUIC ativa.</p>
-		{{end}}
+					</thead>
+					<tbody>
+						{{range .Conns}}
+							<tr>
+								<td>{{or .User "—"}}</td>
+								<td>{{.Addr}}</td>
+								<td>{{millis .Stats.SmoothedRTT}}</td>
+								<td>{{.Stats.BytesSent}}</td>
+								<td>{{.Stats.BytesReceived}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			{{else}}
+				<p class="empty">Nenhuma conexão QUIC ativa.</p>
+			{{end}}
+		</div>
 	</main>
 	{{- template "playbar"}}
 </body>

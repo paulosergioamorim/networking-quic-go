@@ -144,3 +144,19 @@ func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 		t.Error("GET /admin/stats does not mark its link")
 	}
 }
+
+func TestAdminStatsPanelRefreshesItself(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+	if err := st.SetAdmin(context.Background(), "tester", true); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/stats", nil))
+
+	const panel = `<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">`
+	if !strings.Contains(rec.Body.String(), panel) {
+		t.Fatalf("GET /admin/stats lacks %s:\n%s", panel, rec.Body.String())
+	}
+}
