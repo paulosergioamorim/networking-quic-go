@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -25,19 +26,8 @@ import (
 )
 
 func TestAudioOverHTTP3(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-
 	want := []byte("ID3\x04fake mp3 bytes")
-	id, err := st.AddSong(context.Background(),
-		store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
-		bytes.NewReader(want), int64(len(want)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st, id := storeWithSong(t, want)
 
 	addr, pool := serveHTTP3(t, server.New(st))
 
@@ -58,6 +48,43 @@ func TestAudioOverHTTP3(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.Proto != "HTTP/3.0" || !bytes.Equal(got, want) {
 		t.Fatalf("got %d %s %q, want 200 HTTP/3.0 %q", resp.StatusCode, resp.Proto, got, want)
 	}
+}
+
+func TestAudioRange(t *testing.T) {
+	data := []byte("ID3\x04fake mp3 bytes")
+	st, id := storeWithSong(t, data)
+
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/songs/%d/audio", id), nil)
+	req.Header.Set("Range", "bytes=4-7")
+	rec := httptest.NewRecorder()
+	server.New(st).ServeHTTP(rec, req)
+
+	wantRange := fmt.Sprintf("bytes 4-7/%d", len(data))
+	if rec.Code != http.StatusPartialContent ||
+		rec.Header().Get("Content-Range") != wantRange ||
+		!bytes.Equal(rec.Body.Bytes(), data[4:8]) {
+		t.Fatalf("got %d %q %q, want 206 %q %q",
+			rec.Code, rec.Header().Get("Content-Range"), rec.Body.Bytes(), wantRange, data[4:8])
+	}
+}
+
+// storeWithSong opens a fresh store holding a single song with the given audio.
+func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
+	t.Helper()
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+
+	id, err := st.AddSong(context.Background(),
+		store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+		bytes.NewReader(audio), int64(len(audio)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, id
 }
 
 // serveHTTP3 serves h over QUIC on a loopback UDP port and returns its address
