@@ -71,7 +71,14 @@ semáforo), sessões no `store`.
 - [x] Criar e listar: cada usuário vê só as próprias playlists
 - [x] Renomear só as próprias playlists
 - [x] Apagar a playlist apaga suas faixas
-- [ ] Playlist de outro usuário → `404` (não vaza que existe)
+- [x] Página `/playlists`: criar uma playlist e ver as próprias
+- [ ] Criar playlist sem nome → erro no formulário
+- [ ] `GET /playlists/{id}` mostra as faixas; playlist de outro usuário → `404` (não vaza que existe)
+- [ ] Adicionar uma música do catálogo à playlist
+- [ ] Remover uma faixa
+- [ ] Mover uma faixa
+- [ ] Renomear a playlist
+- [ ] Apagar a playlist
 - [x] Adicionar música vai para o fim (só na própria playlist)
 - [x] Remover música fecha o buraco nas posições
 - [x] Reordenar (mover da posição i para j) mantém as posições contíguas

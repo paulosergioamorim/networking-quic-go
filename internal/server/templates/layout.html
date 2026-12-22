@@ -1,0 +1,17 @@
+{{define "sidebar"}}
+	<nav class="sidebar" aria-label="Principal">
+		<a class="wordmark" href="/">quic fm</a>
+		<ul class="nav">
+			<li><a href="/"{{if eq . "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
+			<li><a href="/playlists"{{if eq . "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
+		</ul>
+		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
+	</nav>
+{{end}}
+
+{{define "playbar"}}
+	<footer class="playbar">
+		<div id="now-playing" class="now-playing"><span class="now-artist">Escolha uma música para tocar.</span></div>
+		<audio id="player" controls></audio>
+	</footer>
+{{end}}

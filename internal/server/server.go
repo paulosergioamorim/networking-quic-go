@@ -37,6 +37,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 
 	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
+	addPlaylistRoutes(protected, st)
 	addLogoutRoute(protected, st)
 	addAdminRoutes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.

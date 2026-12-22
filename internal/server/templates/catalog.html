@@ -8,13 +8,7 @@
 	<script src="/static/htmx.min.js"></script>
 </head>
 <body class="app">
-	<nav class="sidebar" aria-label="Principal">
-		<a class="wordmark" href="/">quic fm</a>
-		<ul class="nav">
-			<li><a href="/" aria-current="page">Catálogo</a></li>
-		</ul>
-		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
-	</nav>
+	{{- template "sidebar" "catalog"}}
 	<main id="content" class="stage">
 		<header class="stage-header">
 			<h1>Catálogo</h1>
@@ -47,9 +41,6 @@
 			<p class="empty">Nenhuma música no catálogo ainda. Importe um diretório de MP3 com <code>server import &lt;dir&gt;</code>.</p>
 		{{end}}
 	</main>
-	<footer class="playbar">
-		<div id="now-playing" class="now-playing"><span class="now-artist">Escolha uma música para tocar.</span></div>
-		<audio id="player" controls></audio>
-	</footer>
+	{{- template "playbar"}}
 </body>
 </html>

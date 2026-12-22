@@ -204,6 +204,41 @@ code {
 .tracks tbody tr:hover .play,
 .tracks tbody tr:focus-within .play { display: grid; }
 
+/* Playlists. */
+
+.new-playlist {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	align-items: center;
+	margin-bottom: 2rem;
+}
+
+.new-playlist input {
+	margin-left: 0.5rem;
+	padding: 0.75rem 0.875rem;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	font: inherit;
+	color: var(--chalk);
+	background: var(--wing);
+}
+
+.new-playlist input:hover { border-color: var(--smoke); }
+.new-playlist button { margin-top: 0; }
+
+.playlists {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.playlists li {
+	padding: 0.75rem;
+	border-bottom: 1px solid var(--wing);
+	font-weight: 600;
+}
+
 /* Play bar. */
 
 .playbar {
