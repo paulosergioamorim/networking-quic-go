@@ -48,7 +48,7 @@ de conexão (RTT, perdas).
 
 | Pacote | Papel |
 |---|---|
-| `cmd/server` | Linha de comando: `server` (serve) e `server import <dir>` |
+| `cmd/server` | Linha de comando: `server` (serve), `server import <dir>` e `server admin` |
 | `internal/server` | Rotas HTTP, templates e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
 | `internal/store` | SQLite: schema, `AddSong`, `Songs` e `WithAudio` (blob I/O) |
 | `internal/importer` | Importa um diretório de MP3: tags ID3, duração e deduplicação |
@@ -129,6 +129,17 @@ go run ./cmd/server
 | `-keylog` | (desligado) | Grava os segredos TLS neste arquivo, para o Wireshark decifrar o tráfego. **Só em desenvolvimento**: com o arquivo, qualquer um decifra as conexões |
 
 Ctrl-C encerra o servidor de forma limpa.
+
+### Administradores
+
+Só a linha de comando concede o papel de admin, a um usuário já cadastrado:
+
+```sh
+go run ./cmd/server admin grant <usuario>
+go run ./cmd/server admin revoke <usuario>
+```
+
+Para usar outro banco, passe `-db arquivo.db` antes de `grant` ou `revoke`.
 
 ### Inspecionar o tráfego QUIC no Wireshark
 
