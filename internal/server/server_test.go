@@ -29,13 +29,13 @@ func TestAudioOverHTTP3(t *testing.T) {
 	want := []byte("ID3\x04fake mp3 bytes")
 	st, id := storeWithSong(t, want)
 
-	addr, pool := serveHTTP3(t, server.New(st))
+	_, udpAddr, pool := serve(t, server.New(st))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
 	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
 
-	resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", addr, id))
+	resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", udpAddr, id))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +47,29 @@ func TestAudioOverHTTP3(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusOK || resp.Proto != "HTTP/3.0" || !bytes.Equal(got, want) {
 		t.Fatalf("got %d %s %q, want 200 HTTP/3.0 %q", resp.StatusCode, resp.Proto, got, want)
+	}
+}
+
+func TestTCPAdvertisesHTTP3(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+
+	tcpAddr, udpAddr, pool := serve(t, server.New(st))
+
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}
+	t.Cleanup(transport.CloseIdleConnections)
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+
+	resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", tcpAddr, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	_, udpPort, _ := net.SplitHostPort(udpAddr)
+	wantAltSvc := fmt.Sprintf(`h3=":%s"; ma=2592000`, udpPort)
+	if resp.StatusCode != http.StatusOK || resp.Proto != "HTTP/2.0" || resp.Header.Get("Alt-Svc") != wantAltSvc {
+		t.Fatalf("got %d %s Alt-Svc %q, want 200 HTTP/2.0 Alt-Svc %q",
+			resp.StatusCode, resp.Proto, resp.Header.Get("Alt-Svc"), wantAltSvc)
 	}
 }
 
@@ -109,26 +132,32 @@ func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	return st, id
 }
 
-// serveHTTP3 serves h over QUIC on a loopback UDP port and returns its address
-// and a pool trusting the server's freshly generated certificate.
-func serveHTTP3(t *testing.T, h http.Handler) (string, *x509.CertPool) {
+// serve runs server.Serve for h on loopback TCP and UDP ports and returns
+// their addresses and a pool trusting the freshly generated certificate.
+func serve(t *testing.T, h http.Handler) (tcpAddr, udpAddr string, pool *x509.CertPool) {
 	t.Helper()
 
 	cert, pool := selfSignedCert(t)
-	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	tcp, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := &http3.Server{
-		Handler:   h,
-		TLSConfig: http3.ConfigureTLSConfig(&tls.Config{Certificates: []tls.Certificate{cert}}),
+	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	go srv.Serve(conn)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- server.Serve(ctx, tcp, udp, &tls.Config{Certificates: []tls.Certificate{cert}}, h)
+	}()
 	t.Cleanup(func() {
-		srv.Close()
-		conn.Close()
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
 	})
-	return conn.LocalAddr().String(), pool
+	return tcp.Addr().String(), udp.LocalAddr().String(), pool
 }
 
 func selfSignedCert(t *testing.T) (tls.Certificate, *x509.CertPool) {

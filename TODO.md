@@ -11,7 +11,7 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] Id inexistente ou não numérico → `404`
 - [x] `AddSong` com menos bytes que `size` → erro, e a música não fica gravada
 - [x] `Open` reabre um banco existente e encontra os dados de antes
-- [ ] `main`: servidor HTTP/3 com fallback TCP (HTTP/2); a resposta TCP anuncia h3 no `Alt-Svc`
+- [x] `main`: servidor HTTP/3 com fallback TCP (HTTP/2); a resposta TCP anuncia h3 no `Alt-Svc`
 - [ ] `server import <dir>` cadastra cada MP3 do diretório (título e artista das tags ID3, senão do nome do arquivo)
 - [ ] `server import` calcula `duration_ms` lendo os frames MP3
 - [ ] Reimportar o mesmo arquivo não duplica a música (`sha256 UNIQUE`)
