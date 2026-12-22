@@ -1,7 +1,9 @@
 package auth_test
 
 import (
+	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
@@ -13,7 +15,7 @@ var phcFormat = regexp.MustCompile(`^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0
 
 func TestHashVerify(t *testing.T) {
 	const password = "correct horse battery"
-	hash, err := auth.Hash(password)
+	hash, err := auth.Hash(password, auth.DefaultParams)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,15 +43,53 @@ func TestHashVerify(t *testing.T) {
 }
 
 func TestHashSaltsEachPassword(t *testing.T) {
-	a, err := auth.Hash("same")
+	a, err := auth.Hash("same", auth.DefaultParams)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := auth.Hash("same")
+	b, err := auth.Hash("same", auth.DefaultParams)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a == b {
 		t.Fatalf("two hashes of the same password are equal: %q", a)
+	}
+}
+
+func TestNeedsRehash(t *testing.T) {
+	// phc builds a well-formed hash string with the given parameters; NeedsRehash
+	// only reads them, so the salt and hash bytes are arbitrary.
+	phc := func(m, t, p int) string {
+		return fmt.Sprintf("$argon2id$v=19$m=%d,t=%d,p=%d$c2FsdHNhbHRzYWx0c2FsdA$%s", m, t, p, strings.Repeat("A", 43))
+	}
+	owasp := auth.Params{MemoryKiB: 19456, Time: 2, Threads: 1}
+
+	tests := []struct {
+		name    string
+		encoded string
+		current auth.Params
+		want    bool
+	}{
+		{"same parameters", phc(19456, 2, 1), owasp, false},
+		{"all above", phc(65536, 3, 2), owasp, false},
+		{"less memory", phc(12288, 2, 1), owasp, true},
+		{"fewer passes", phc(19456, 1, 1), owasp, true},
+		{"fewer passes despite more memory", phc(47104, 1, 1), owasp, true},
+		{"fewer threads", phc(19456, 2, 1), auth.Params{MemoryKiB: 19456, Time: 2, Threads: 2}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := auth.NeedsRehash(tt.encoded, tt.current)
+			if err != nil || got != tt.want {
+				t.Fatalf("NeedsRehash(%q, %+v) = %v, %v; want %v, nil", tt.encoded, tt.current, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestDefaultParamsAreOWASPMinimum(t *testing.T) {
+	want := auth.Params{MemoryKiB: 19456, Time: 2, Threads: 1}
+	if auth.DefaultParams != want {
+		t.Fatalf("DefaultParams = %+v, want %+v", auth.DefaultParams, want)
 	}
 }

@@ -16,7 +16,7 @@ const (
 
 func register(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		hash, err := auth.Hash(r.PostFormValue("password"))
+		hash, err := auth.Hash(r.PostFormValue("password"), auth.DefaultParams)
 		if err != nil {
 			serverError(w, "register", err)
 			return
