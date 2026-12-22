@@ -13,6 +13,7 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
+	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
 	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
 }
 
@@ -45,6 +46,7 @@ func createPlaylist(st *store.Store) http.HandlerFunc {
 
 // playlistPage is what playlist.html shows.
 type playlistPage struct {
+	ID    int64
 	Name  string
 	Songs []store.Song
 }
@@ -56,21 +58,47 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 			notFound(w)
 			return
 		}
-		playlist, err := st.Playlist(r.Context(), sessionUserID(r), id)
-		var songs []store.Song
-		if err == nil {
-			songs, err = st.PlaylistSongs(r.Context(), sessionUserID(r), id)
+		renderPlaylist(w, r, st, id)
+	}
+}
+
+// removeTrack answers with the updated page, of which htmx swaps in the content.
+func removeTrack(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		position, err := strconv.Atoi(r.PathValue("position"))
+		if !ok || err != nil {
+			notFound(w)
+			return
 		}
+		err = st.RemoveFromPlaylist(r.Context(), sessionUserID(r), id, position)
 		if errors.Is(err, store.ErrNotFound) {
 			notFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "show playlist", err)
+			serverError(w, "remove track", err)
 			return
 		}
-		render(w, "playlist.html", playlistPage{Name: playlist.Name, Songs: songs})
+		renderPlaylist(w, r, st, id)
 	}
+}
+
+func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64) {
+	playlist, err := st.Playlist(r.Context(), sessionUserID(r), id)
+	var songs []store.Song
+	if err == nil {
+		songs, err = st.PlaylistSongs(r.Context(), sessionUserID(r), id)
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		notFound(w)
+		return
+	}
+	if err != nil {
+		serverError(w, "show playlist", err)
+		return
+	}
+	render(w, "playlist.html", playlistPage{ID: id, Name: playlist.Name, Songs: songs})
 }
 
 // addToPlaylist answers with a fragment that htmx puts in the song's row, so the

@@ -75,7 +75,7 @@ semáforo), sessões no `store`.
 - [x] Criar playlist sem nome → erro no formulário
 - [x] `GET /playlists/{id}` mostra as faixas; playlist de outro usuário → `404` (não vaza que existe)
 - [x] Adicionar uma música do catálogo à playlist
-- [ ] Remover uma faixa
+- [x] Remover uma faixa
 - [ ] Mover uma faixa
 - [ ] Renomear a playlist
 - [ ] Apagar a playlist

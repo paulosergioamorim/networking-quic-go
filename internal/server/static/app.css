@@ -274,6 +274,24 @@ code {
 	color: var(--amber);
 }
 
+.tracks .col-actions { width: 1%; white-space: nowrap; }
+
+.row-action {
+	padding: 0.25rem 0.5rem;
+	border: 1px solid var(--wing);
+	border-radius: 6px;
+	font: inherit;
+	font-size: 0.875rem;
+	color: var(--smoke);
+	background: none;
+	cursor: pointer;
+}
+
+.row-action:hover {
+	border-color: var(--smoke);
+	color: var(--chalk);
+}
+
 /* Play bar. */
 
 .playbar {

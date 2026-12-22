@@ -21,6 +21,7 @@
 						<th scope="col" class="col-num">#</th>
 						<th scope="col">Título</th>
 						<th scope="col" class="col-time">Duração</th>
+						<th scope="col" class="col-actions" aria-label="Ações"></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -29,6 +30,9 @@
 							<td class="col-num">{{inc $i}}</td>
 							<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
 							<td class="col-time">{{duration .Duration}}</td>
+							<td class="col-actions">
+								<button class="row-action" hx-delete="/playlists/{{$.ID}}/tracks/{{$i}}" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Remover {{.Title}}">Remover</button>
+							</td>
 						</tr>
 					{{end}}
 				</tbody>

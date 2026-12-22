@@ -197,3 +197,66 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 		t.Errorf("PlaylistSongs: got %+v, err %v; want the one added song", songs, err)
 	}
 }
+
+func TestRemoveTrackFromPlaylistPage(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Primeira", "Segunda"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	send := func(cookies []*http.Cookie, method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	tracks := fmt.Sprintf("/playlists/%d/tracks/", playlist)
+
+	page := send(ana, http.MethodGet, fmt.Sprintf("/playlists/%d", playlist)).Body.String()
+	if !strings.Contains(page, `hx-delete="`+tracks+`0"`) || !strings.Contains(page, `hx-delete="`+tracks+`1"`) {
+		t.Errorf("playlist page offers no way to remove each track: %q", page)
+	}
+
+	rejected := []struct {
+		name    string
+		cookies []*http.Cookie
+		path    string
+	}{
+		{"another user", bia, tracks + "0"},
+		{"past the end", ana, tracks + "2"},
+		{"position not a number", ana, tracks + "abc"},
+		{"playlist id not a number", ana, "/playlists/abc/tracks/0"},
+	}
+	for _, tt := range rejected {
+		if rec := send(tt.cookies, http.MethodDelete, tt.path); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", tt.name, rec.Code)
+		}
+	}
+
+	removed := send(ana, http.MethodDelete, tracks+"0")
+	body := removed.Body.String()
+	if removed.Code != http.StatusOK || strings.Contains(body, "Primeira") || !strings.Contains(body, "Segunda") {
+		t.Errorf("DELETE %s0: got %d %q, want 200 with the page without the first track", tracks, removed.Code, body)
+	}
+}
