@@ -43,3 +43,20 @@ func (s *Store) Playlists(ctx context.Context, userID int64) ([]Playlist, error)
 	}
 	return playlists, nil
 }
+
+// RenamePlaylist renames playlist id of userID, or returns ErrNotFound. Another
+// user's playlist is not found either, so its existence does not leak.
+func (s *Store) RenamePlaylist(ctx context.Context, userID, id int64, name string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE playlists SET name = ? WHERE id = ? AND user_id = ?`, name, id, userID)
+	if err != nil {
+		return fmt.Errorf("rename playlist %d: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("rename playlist %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("rename playlist %d: %w", id, ErrNotFound)
+	}
+	return nil
+}
