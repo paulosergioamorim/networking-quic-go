@@ -143,6 +143,19 @@ tshark -i lo -f "udp port 8443" -w /tmp/quic.pcapng
 tshark -r /tmp/quic.pcapng -o tls.keylog_file:/tmp/keys.log -O http3 -Y http3
 ```
 
+### Rastrear conexões com qlog
+
+Com `QLOGDIR` definido, o quic-go grava um arquivo por conexão (`<id>_server.sqlog`) com
+os eventos internos do QUIC: pacotes enviados, recebidos e perdidos, estimativas de RTT,
+janela de congestionamento e frames HTTP/3.
+
+```sh
+QLOGDIR=/tmp/qlog go run ./cmd/server
+```
+
+Abra o arquivo no [qvis](https://qvis.quictools.info) para ver o diagrama de sequência,
+o gráfico de congestionamento e a multiplexação dos streams.
+
 ### 4. Cliente web
 
 - **Catálogo:** <https://localhost:8443/>
