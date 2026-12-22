@@ -47,6 +47,8 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - Comparação com `subtle.ConstantTimeCompare`.
 - Semáforo limita hashes simultâneos (cada um aloca `m` MiB); rate limit por IP e
   usuário em `/login` e `/register`.
+- Senha com no mínimo 15 caracteres (code points), o mínimo do NIST SP 800-63B
+  para senha como único fator. Sem regras de composição.
 - Sessão por cookie (`HttpOnly`, `Secure`, `SameSite=Lax`).
 
 ### Admin
