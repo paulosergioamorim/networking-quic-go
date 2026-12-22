@@ -90,8 +90,10 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
   com `hx-trigger="every 2s"`. Se `r.Proto != "HTTP/3.0"`, indica fallback TCP.
 - **`/admin/stats`** (admin): conexões ativas de todos e histórico de `conn_samples`.
   - Registro de conexões ativas: entra no `ConnContext`, sai em `conn.Context().Done()`.
-  - Amostragem periódica para `conn_samples`, com retenção limitada; desligada por
-    padrão (`-metrics-interval`).
+  - Amostragem periódica para `conn_samples`, desligada por padrão (`-metrics-interval`).
+    Só conexões com usuário logado. Os contadores são acumulados desde o início da conexão.
+  - Retenção por tempo: `-metrics-retention`, padrão 24 h.
+  - O histórico é uma tabela das amostras mais recentes, sem gráfico.
 - **Depuração fora da interface**, disponível desde a v0.1:
   - qlog: `Tracer: qlog.DefaultConnectionTracer` + `QLOGDIR`, visualização no qvis.
   - Wireshark: flag `-keylog <arquivo>` liga `tls.Config.KeyLogWriter`. Só desenvolvimento.
