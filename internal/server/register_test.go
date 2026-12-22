@@ -69,3 +69,35 @@ func TestRegisterTakenUsername(t *testing.T) {
 	rec := register(h, "ana", "another long password")
 	wantFormError(t, rec, http.StatusConflict, "Esse usuário já existe.")
 }
+
+func TestRegisterPasswordLength(t *testing.T) {
+	tests := []struct {
+		name, password string
+		accepted       bool
+	}{
+		{"empty", "", false},
+		{"14 characters", strings.Repeat("a", 14), false},
+		{"15 characters", strings.Repeat("a", 15), true},
+		// Characters are code points, not bytes (NIST SP 800-63B): 14 "á" take 28 bytes.
+		{"14 two-byte characters", strings.Repeat("á", 14), false},
+		{"15 two-byte characters", strings.Repeat("á", 15), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newSite(t)
+
+			rec := register(h, "ana", tt.password)
+			if tt.accepted {
+				if rec.Code != http.StatusSeeOther {
+					t.Fatalf("got %d %q, want 303", rec.Code, rec.Body.String())
+				}
+				return
+			}
+			wantFormError(t, rec, http.StatusUnprocessableEntity, "A senha precisa de pelo menos 15 caracteres.")
+			// The rejected attempt must not have taken the username.
+			if rec := register(h, "ana", "correct horse battery"); rec.Code != http.StatusSeeOther {
+				t.Fatalf("register again with a long password: got %d, want 303", rec.Code)
+			}
+		})
+	}
+}

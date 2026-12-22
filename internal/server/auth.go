@@ -2,8 +2,10 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -15,6 +17,9 @@ const (
 	// Each argon2 computation holds its memory parameter (19 MiB by default),
 	// so this caps hashing at about 190 MiB however many logins arrive.
 	maxConcurrentHashes = 10
+	// NIST SP 800-63B minimum for a password that is the only factor,
+	// counted in code points.
+	minPasswordLength = 15
 )
 
 func addAuthRoutes(mux *http.ServeMux, st *store.Store) {
@@ -28,7 +33,13 @@ func addAuthRoutes(mux *http.ServeMux, st *store.Store) {
 
 func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		hash, err := hasher.Hash(r.Context(), r.PostFormValue("password"))
+		password := r.PostFormValue("password")
+		if utf8.RuneCountInString(password) < minPasswordLength {
+			renderStatus(w, http.StatusUnprocessableEntity, "login.html",
+				fmt.Sprintf("A senha precisa de pelo menos %d caracteres.", minPasswordLength))
+			return
+		}
+		hash, err := hasher.Hash(r.Context(), password)
 		if err != nil {
 			serverError(w, "register", err)
 			return

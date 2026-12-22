@@ -22,7 +22,7 @@
 {{with .}}<p class="form-error" role="alert">{{.}}</p>
 {{end -}}
 <label>Usuário<input name="username" required autocomplete="username"></label>
-<label>Senha<input name="password" type="password" required autocomplete="new-password"></label>
+<label>Senha (mínimo de 15 caracteres)<input name="password" type="password" required minlength="15" autocomplete="new-password"></label>
 <button class="btn-secondary">Criar conta</button>
 </form>
 </div>

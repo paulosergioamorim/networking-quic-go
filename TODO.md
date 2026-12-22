@@ -55,7 +55,7 @@ semáforo), sessões no `store`.
 
 ### HTTP
 
-- [ ] Cadastro com sucesso loga e redireciona; username repetido ou senha curta → erro no formulário
+- [x] Cadastro com sucesso loga e redireciona; username repetido ou senha curta (< 15 caracteres) → erro no formulário
 - [ ] Login errado → mesma mensagem para usuário inexistente e senha errada
 - [ ] Login refaz o hash quando os parâmetros mudaram
 - [ ] Cookie `HttpOnly`, `Secure`, `SameSite=Lax`; logout invalida a sessão
