@@ -50,7 +50,7 @@ func runImport(args []string) error {
 	for _, skip := range report.Skipped {
 		slog.Warn("skipped", "file", skip.Path, "err", skip.Err)
 	}
-	slog.Info("import done", "added", report.Added, "skipped", len(report.Skipped))
+	slog.Info("import done", "added", report.Added, "existing", report.Existing, "skipped", len(report.Skipped))
 	return err
 }
 

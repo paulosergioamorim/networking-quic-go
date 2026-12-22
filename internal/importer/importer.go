@@ -16,8 +16,9 @@ import (
 )
 
 type Report struct {
-	Added   int
-	Skipped []Skip
+	Added    int
+	Existing int // files whose audio the catalog already held
+	Skipped  []Skip
 }
 
 // Skip is a file left out of the catalog, and why.
@@ -38,49 +39,51 @@ func Dir(ctx context.Context, st *store.Store, dir string) (Report, error) {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		err := importFile(ctx, st, path)
+		added, err := importFile(ctx, st, path)
 		switch {
 		case errors.Is(err, mp3.ErrNotMP3):
 			report.Skipped = append(report.Skipped, Skip{Path: path, Err: err})
 		case err != nil:
 			return report, fmt.Errorf("import %s: %w", path, err)
-		default:
+		case added:
 			report.Added++
+		default:
+			report.Existing++
 		}
 	}
 	return report, nil
 }
 
-func importFile(ctx context.Context, st *store.Store, path string) error {
+func importFile(ctx context.Context, st *store.Store, path string) (added bool, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// Validate the content before reading tags: the tag reader fails on
 	// files shorter than an ID3v1 tag instead of reporting no tags.
 	duration, err := mp3.Duration(f)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return err
+		return false, err
 	}
 	song, err := metadata(f, path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	song.Duration = duration
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return err
+		return false, err
 	}
-	_, _, err = st.AddSong(ctx, song, f, info.Size())
-	return err
+	_, added, err = st.AddSong(ctx, song, f, info.Size())
+	return added, err
 }
 
 // metadata reads title and artist from the file's tags, falling back to the

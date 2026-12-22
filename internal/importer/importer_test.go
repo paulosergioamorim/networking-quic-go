@@ -76,6 +76,35 @@ func TestDirSkipsNonMP3(t *testing.T) {
 	}
 }
 
+func TestDirReportsExistingSongs(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "song.mp3", mp3Frames)
+	writeFile(t, dir, "copy.mp3", mp3Frames)
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+
+	report, err := importer.Dir(ctx, st, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Added != 1 || report.Existing != 1 {
+		t.Fatalf("got report %+v, want 1 added and 1 existing", report)
+	}
+
+	report, err = importer.Dir(ctx, st, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Added != 0 || report.Existing != 2 {
+		t.Fatalf("reimport: got report %+v, want 0 added and 2 existing", report)
+	}
+}
+
 // importDir imports dir into a fresh store and returns the resulting catalog.
 func importDir(t *testing.T, dir string) []store.Song {
 	t.Helper()
