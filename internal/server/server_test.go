@@ -152,6 +152,26 @@ func TestCatalogListsSongs(t *testing.T) {
 	}
 }
 
+func TestHTMXServedFromBinary(t *testing.T) {
+	st, _ := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := server.New(st)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/htmx.min.js", nil))
+	if rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Header().Get("Content-Type"), "javascript") ||
+		!strings.HasPrefix(rec.Body.String(), "var htmx=") {
+		t.Fatalf("GET /static/htmx.min.js: got %d %q %.20q, want 200 javascript htmx",
+			rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(rec.Body.String(), `<script src="/static/htmx.min.js"></script>`) {
+		t.Fatal("GET / does not load /static/htmx.min.js")
+	}
+}
+
 // storeWithSong opens a fresh store holding a single song with the given audio.
 func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	t.Helper()

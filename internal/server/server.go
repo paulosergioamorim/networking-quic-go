@@ -18,12 +18,18 @@ import (
 //go:embed templates
 var templateFS embed.FS
 
+// static holds htmx 2.0.11 (htmx.org on npm), vendored so the page needs no CDN.
+//
+//go:embed static
+var staticFS embed.FS
+
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"duration": formatDuration,
 }).ParseFS(templateFS, "templates/*.html"))
 
 func New(st *store.Store) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("GET /static/", http.FileServerFS(staticFS))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		songs, err := st.Songs(r.Context())
 		if err != nil {

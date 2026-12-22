@@ -22,7 +22,7 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] Arquivo que não é MP3 é ignorado pelo import, com aviso
 - [x] `GET /` lista as músicas do catálogo (título, artista, duração)
 - [ ] Clicar numa música toca no `<audio>`, que fica fora da região trocada pelo htmx
-- [ ] htmx servido embutido pelo binário (`embed`), sem CDN
+- [x] htmx servido embutido pelo binário (`embed`), sem CDN
 - [ ] Flag `-keylog <arquivo>` grava os segredos TLS (`tls.Config.KeyLogWriter`)
 - [ ] Com `QLOGDIR` definido, cada conexão QUIC gera um arquivo qlog
 
