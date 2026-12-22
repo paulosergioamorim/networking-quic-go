@@ -36,6 +36,18 @@ Comece cada fase por uma **tracer bullet**: o caminho mais fino de ponta a ponta
 - Erros embrulhados com contexto: `fmt.Errorf("open blob %d: %w", id, err)`.
 - Identificadores e comentários em inglês; documentação em português.
 
+## Templates
+
+Formate os templates HTML à mão ao escrevê-los, sem formatador automático:
+
+- Indente com tab, um nível por elemento aninhado; `<head>` e `<body>` ficam na margem.
+- `{{if}}`, `{{range}}`, `{{with}}` e `{{else}}` ficam em linha própria quando envolvem
+  elementos, e o conteúdo deles ganha um nível. Dentro de um texto ou atributo, ficam
+  na mesma linha.
+- Não altere o interior das ações do Go nem os marcadores de corte (`{{-` e `-}}`).
+- Elementos inline vizinhos (`<span>`, `<button>`, `<input>` e seu rótulo) ficam na
+  mesma linha quando a quebra criaria um espaço visível.
+
 ## Comentários
 
 O código se explica por nomes e estrutura. Um comentário registra o que o código não

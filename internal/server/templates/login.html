@@ -1,33 +1,35 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrar</title>
-<link rel="stylesheet" href="/static/app.css">
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Entrar</title>
+	<link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="gate">
-<main class="gate-panel">
-<p class="wordmark">quic fm</p>
-<h1>Entre para ouvir o catálogo.</h1>
-<div class="gate-forms">
-<form method="post" action="/login" class="gate-form">
-<h2>Entrar</h2>
-{{with .LoginError}}<p class="form-error" role="alert">{{.}}</p>
-{{end -}}
-<label>Usuário<input name="username" required autocomplete="username"></label>
-<label>Senha<input name="password" type="password" required autocomplete="current-password"></label>
-<button class="btn-primary">Entrar</button>
-</form>
-<form method="post" action="/register" class="gate-form">
-<h2>Criar conta</h2>
-{{with .RegisterError}}<p class="form-error" role="alert">{{.}}</p>
-{{end -}}
-<label>Usuário<input name="username" required autocomplete="username"></label>
-<label>Senha (mínimo de 15 caracteres)<input name="password" type="password" required minlength="15" autocomplete="new-password"></label>
-<button class="btn-secondary">Criar conta</button>
-</form>
-</div>
-</main>
+	<main class="gate-panel">
+		<p class="wordmark">quic fm</p>
+		<h1>Entre para ouvir o catálogo.</h1>
+		<div class="gate-forms">
+			<form method="post" action="/login" class="gate-form">
+				<h2>Entrar</h2>
+				{{with .LoginError}}
+					<p class="form-error" role="alert">{{.}}</p>
+				{{end -}}
+				<label>Usuário<input name="username" required autocomplete="username"></label>
+				<label>Senha<input name="password" type="password" required autocomplete="current-password"></label>
+				<button class="btn-primary">Entrar</button>
+			</form>
+			<form method="post" action="/register" class="gate-form">
+				<h2>Criar conta</h2>
+				{{with .RegisterError}}
+					<p class="form-error" role="alert">{{.}}</p>
+				{{end -}}
+				<label>Usuário<input name="username" required autocomplete="username"></label>
+				<label>Senha (mínimo de 15 caracteres)<input name="password" type="password" required minlength="15" autocomplete="new-password"></label>
+				<button class="btn-secondary">Criar conta</button>
+			</form>
+		</div>
+	</main>
 </body>
 </html>

@@ -1,36 +1,55 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Catálogo</title>
-<link rel="stylesheet" href="/static/app.css">
-<script src="/static/htmx.min.js"></script>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Catálogo</title>
+	<link rel="stylesheet" href="/static/app.css">
+	<script src="/static/htmx.min.js"></script>
 </head>
 <body class="app">
-<nav class="sidebar" aria-label="Principal">
-<a class="wordmark" href="/">quic fm</a>
-<ul class="nav">
-<li><a href="/" aria-current="page">Catálogo</a></li>
-</ul>
-<form method="post" action="/logout" class="logout"><button>Sair</button></form>
-</nav>
-<main id="content" class="stage">
-<header class="stage-header">
-<h1>Catálogo</h1>
-<p class="stage-meta">{{len .}} {{if eq (len .) 1}}música{{else}}músicas{{end}}</p>
-</header>
-{{if .}}<table class="tracks">
-<thead><tr><th scope="col" class="col-num">#</th><th scope="col">Título</th><th scope="col" class="col-time">Duração</th></tr></thead>
-<tbody>
-{{range $i, $s := .}}<tr><td class="col-num"><span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player/{{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button></td><td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td><td class="col-time">{{duration .Duration}}</td></tr>
-{{end}}</tbody>
-</table>
-{{else}}<p class="empty">Nenhuma música no catálogo ainda. Importe um diretório de MP3 com <code>server import &lt;dir&gt;</code>.</p>
-{{end}}</main>
-<footer class="playbar">
-<div id="now-playing" class="now-playing"><span class="now-artist">Escolha uma música para tocar.</span></div>
-<audio id="player" controls></audio>
-</footer>
+	<nav class="sidebar" aria-label="Principal">
+		<a class="wordmark" href="/">quic fm</a>
+		<ul class="nav">
+			<li><a href="/" aria-current="page">Catálogo</a></li>
+		</ul>
+		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
+	</nav>
+	<main id="content" class="stage">
+		<header class="stage-header">
+			<h1>Catálogo</h1>
+			<p class="stage-meta">{{len .}} {{if eq (len .) 1}}música{{else}}músicas{{end}}</p>
+		</header>
+		{{if .}}
+			<table class="tracks">
+				<thead>
+					<tr>
+						<th scope="col" class="col-num">#</th>
+						<th scope="col">Título</th>
+						<th scope="col" class="col-time">Duração</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range $i, $s := .}}
+						<tr>
+							<td class="col-num">
+								<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player/{{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+									<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+								</button>
+							</td>
+							<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
+							<td class="col-time">{{duration .Duration}}</td>
+						</tr>
+					{{end}}
+				</tbody>
+			</table>
+		{{else}}
+			<p class="empty">Nenhuma música no catálogo ainda. Importe um diretório de MP3 com <code>server import &lt;dir&gt;</code>.</p>
+		{{end}}
+	</main>
+	<footer class="playbar">
+		<div id="now-playing" class="now-playing"><span class="now-artist">Escolha uma música para tocar.</span></div>
+		<audio id="player" controls></audio>
+	</footer>
 </body>
 </html>
