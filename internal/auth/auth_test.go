@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -91,5 +92,37 @@ func TestDefaultParamsAreOWASPMinimum(t *testing.T) {
 	want := auth.Params{MemoryKiB: 19456, Time: 2, Threads: 1}
 	if auth.DefaultParams != want {
 		t.Fatalf("DefaultParams = %+v, want %+v", auth.DefaultParams, want)
+	}
+}
+
+func TestMalformedHash(t *testing.T) {
+	const salt, key = "c2FsdHNhbHRzYWx0c2FsdA", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	tests := []struct {
+		name    string
+		encoded string
+	}{
+		{"empty", ""},
+		{"plain text", "hunter2"},
+		{"other algorithm", "$argon2i$v=19$m=19456,t=2,p=1$" + salt + "$" + key},
+		{"other version", "$argon2id$v=16$m=19456,t=2,p=1$" + salt + "$" + key},
+		{"missing parameters", "$argon2id$v=19$" + salt + "$" + key},
+		{"non-numeric memory", "$argon2id$v=19$m=lots,t=2,p=1$" + salt + "$" + key},
+		{"trailing parameter", "$argon2id$v=19$m=19456,t=2,p=1,x=9$" + salt + "$" + key},
+		{"zero passes", "$argon2id$v=19$m=19456,t=0,p=1$" + salt + "$" + key},
+		{"zero threads", "$argon2id$v=19$m=19456,t=2,p=0$" + salt + "$" + key},
+		{"threads overflow", "$argon2id$v=19$m=19456,t=2,p=256$" + salt + "$" + key},
+		{"salt not base64", "$argon2id$v=19$m=19456,t=2,p=1$not*base64$" + key},
+		{"empty hash", "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "$"},
+		{"extra field", "$argon2id$v=19$m=19456,t=2,p=1$" + salt + "$" + key + "$x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if ok, err := auth.Verify("password", tt.encoded); ok || !errors.Is(err, auth.ErrMalformedHash) {
+				t.Errorf("Verify(%q) = %v, %v; want false, ErrMalformedHash", tt.encoded, ok, err)
+			}
+			if _, err := auth.NeedsRehash(tt.encoded, auth.DefaultParams); !errors.Is(err, auth.ErrMalformedHash) {
+				t.Errorf("NeedsRehash(%q) error = %v, want ErrMalformedHash", tt.encoded, err)
+			}
+		})
 	}
 }

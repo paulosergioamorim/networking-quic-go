@@ -73,15 +73,21 @@ func parse(encoded string) (phc, error) {
 	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" {
 		return phc{}, ErrMalformedHash
 	}
-	var version int
-	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
+	if parts[2] != fmt.Sprintf("v=%d", argon2.Version) {
 		return phc{}, ErrMalformedHash
 	}
 	var h phc
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &h.params.MemoryKiB, &h.params.Time, &h.params.Threads); err != nil {
+	p := &h.params
+	// Sscanf ignores whatever follows the last verb; re-encoding rejects trailing
+	// or non-canonical fields.
+	_, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &p.MemoryKiB, &p.Time, &p.Threads)
+	if err != nil || parts[3] != fmt.Sprintf("m=%d,t=%d,p=%d", p.MemoryKiB, p.Time, p.Threads) {
 		return phc{}, ErrMalformedHash
 	}
-	var err error
+	// argon2.IDKey panics on zero passes or threads.
+	if p.Time < 1 || p.Threads < 1 {
+		return phc{}, ErrMalformedHash
+	}
 	if h.salt, err = b64.DecodeString(parts[4]); err != nil {
 		return phc{}, ErrMalformedHash
 	}
