@@ -43,7 +43,7 @@ semáforo), sessões no `store`.
 - [x] `Hash`/`Verify` argon2id: senha certa passa, errada falha, formato PHC esperado
 - [x] `NeedsRehash` quando os parâmetros salvos estão abaixo dos atuais
 - [x] Hash malformado → erro, não panic
-- [ ] Semáforo: no máximo N hashes simultâneos
+- [x] Semáforo: no máximo N hashes simultâneos
 - [ ] Rate limit por chave (IP, usuário): estoura → negado; passada a janela, liberado
 
 ### store

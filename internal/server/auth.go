@@ -12,11 +12,14 @@ import (
 const (
 	sessionCookie = "session"
 	sessionTTL    = 30 * 24 * time.Hour
+	// Each argon2 computation holds its memory parameter (19 MiB by default),
+	// so this caps hashing at about 190 MiB however many logins arrive.
+	maxConcurrentHashes = 10
 )
 
-func register(st *store.Store) http.HandlerFunc {
+func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		hash, err := auth.Hash(r.PostFormValue("password"), auth.DefaultParams)
+		hash, err := hasher.Hash(r.Context(), r.PostFormValue("password"))
 		if err != nil {
 			serverError(w, "register", err)
 			return
@@ -29,7 +32,7 @@ func register(st *store.Store) http.HandlerFunc {
 	}
 }
 
-func login(st *store.Store) http.HandlerFunc {
+func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, hash, err := st.PasswordHash(r.Context(), r.PostFormValue("username"))
 		if errors.Is(err, store.ErrNotFound) {
@@ -40,7 +43,7 @@ func login(st *store.Store) http.HandlerFunc {
 			serverError(w, "login", err)
 			return
 		}
-		ok, err := auth.Verify(r.PostFormValue("password"), hash)
+		ok, err := hasher.Verify(r.Context(), r.PostFormValue("password"), hash)
 		if err != nil {
 			serverError(w, "login", err)
 			return

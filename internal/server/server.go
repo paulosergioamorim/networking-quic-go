@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -33,8 +34,9 @@ func New(st *store.Store) http.Handler {
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		render(w, "login.html", nil)
 	})
-	mux.HandleFunc("POST /register", register(st))
-	mux.HandleFunc("POST /login", login(st))
+	hasher := auth.NewHasher(auth.DefaultParams, auth.NewSemaphore(maxConcurrentHashes))
+	mux.HandleFunc("POST /register", register(st, hasher))
+	mux.HandleFunc("POST /login", login(st, hasher))
 
 	protected := http.NewServeMux()
 	mux.Handle("/", requireSession(st, protected))
