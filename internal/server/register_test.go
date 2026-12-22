@@ -14,12 +14,17 @@ import (
 
 func newSite(t *testing.T) http.Handler {
 	t.Helper()
+	return server.New(newStore(t))
+}
+
+func newStore(t *testing.T) *store.Store {
+	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return server.New(st)
+	return st
 }
 
 func register(h http.Handler, username, password string) *httptest.ResponseRecorder {

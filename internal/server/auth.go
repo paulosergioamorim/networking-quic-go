@@ -1,8 +1,10 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 	"unicode/utf8"
@@ -32,8 +34,8 @@ func rejectLogin(w http.ResponseWriter) {
 	renderStatus(w, http.StatusUnauthorized, "login.html", loginPage{LoginError: "Usuário ou senha inválidos."})
 }
 
-func addAuthRoutes(mux *http.ServeMux, st *store.Store) {
-	hasher := auth.NewHasher(auth.DefaultParams, auth.NewSemaphore(maxConcurrentHashes))
+func addAuthRoutes(mux *http.ServeMux, st *store.Store, params auth.Params) {
+	hasher := auth.NewHasher(params, auth.NewSemaphore(maxConcurrentHashes))
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		render(w, "login.html", loginPage{})
 	})
@@ -92,7 +94,28 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			rejectLogin(w)
 			return
 		}
+		rehash(r.Context(), st, hasher, id, r.PostFormValue("password"), hash)
 		startSession(w, r, st, id)
+	}
+}
+
+// rehash upgrades a hash weaker than the current parameters, while the password
+// is at hand. A failure only logs: the credentials were right, and the next
+// login tries again.
+func rehash(ctx context.Context, st *store.Store, hasher *auth.Hasher, userID int64, password, old string) {
+	stale, err := hasher.NeedsRehash(old)
+	if err == nil && !stale {
+		return
+	}
+	var hash string
+	if err == nil {
+		hash, err = hasher.Hash(ctx, password)
+	}
+	if err == nil {
+		err = st.SetPasswordHash(ctx, userID, hash)
+	}
+	if err != nil {
+		slog.Error("rehash password", "user", userID, "err", err)
 	}
 }
 

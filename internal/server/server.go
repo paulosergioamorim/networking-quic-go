@@ -4,6 +4,7 @@ import (
 	"embed"
 	"net/http"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -12,14 +13,29 @@ import (
 //go:embed static
 var staticFS embed.FS
 
-func New(st *store.Store) http.Handler {
+type config struct{ hashParams auth.Params }
+
+// Option changes a default of New.
+type Option func(*config)
+
+// WithHashParams sets the argon2id cost of new and rehashed passwords.
+func WithHashParams(p auth.Params) Option {
+	return func(c *config) { c.hashParams = p }
+}
+
+func New(st *store.Store, opts ...Option) http.Handler {
+	cfg := config{hashParams: auth.DefaultParams}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+
 	public := http.NewServeMux()
 	protected := http.NewServeMux()
 
 	public.Handle("GET /static/", http.FileServerFS(staticFS))
 	public.Handle("/", requireSession(st, protected))
 
-	addAuthRoutes(public, st)
+	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
