@@ -20,7 +20,7 @@ func TestReopenKeepsSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := st.AddSong(ctx, store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+	id, _, err := st.AddSong(ctx, store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		strings.NewReader(want), int64(len(want)))
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +48,36 @@ func TestReopenKeepsSongs(t *testing.T) {
 	}
 }
 
+func TestAddSongDedupesByContent(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+	data := "ID3\x04fake mp3 bytes"
+
+	first, added, err := st.AddSong(ctx, store.Song{Title: "first", Mime: "audio/mpeg"},
+		strings.NewReader(data), int64(len(data)))
+	if err != nil || !added {
+		t.Fatalf("first AddSong: got added %v, err %v; want added", added, err)
+	}
+	again, added, err := st.AddSong(ctx, store.Song{Title: "again", Mime: "audio/mpeg"},
+		strings.NewReader(data), int64(len(data)))
+	if err != nil || added || again != first {
+		t.Fatalf("AddSong with the same audio: got id %d, added %v, err %v; want id %d, not added",
+			again, added, err, first)
+	}
+
+	songs, err := st.Songs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].Title != "first" {
+		t.Fatalf("got songs %+v, want only first", songs)
+	}
+}
+
 func TestAddSongShortData(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -57,7 +87,7 @@ func TestAddSongShortData(t *testing.T) {
 	ctx := context.Background()
 
 	data := "only 10 b."
-	_, err = st.AddSong(ctx, store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+	_, _, err = st.AddSong(ctx, store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		strings.NewReader(data), int64(len(data))+5)
 	if err == nil {
 		t.Fatal("AddSong with fewer bytes than size: got nil error")

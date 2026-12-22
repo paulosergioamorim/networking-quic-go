@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS songs (
 	artist TEXT NOT NULL,
 	duration_ms INTEGER NOT NULL,
 	mime   TEXT NOT NULL,
-	size   INTEGER NOT NULL
+	size   INTEGER NOT NULL,
+	sha256 BLOB UNIQUE -- of the audio; NULL only inside AddSong's transaction
 );
 CREATE TABLE IF NOT EXISTS song_data (
 	song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
@@ -31,6 +33,9 @@ CREATE TABLE IF NOT EXISTS song_data (
 `
 
 var ErrNotFound = errors.New("not found")
+
+// errDuplicate rolls back an AddSong whose audio the catalog already holds.
+var errDuplicate = errors.New("duplicate audio")
 
 type Store struct {
 	db *sql.DB
@@ -67,8 +72,10 @@ func (s *Store) Close() error {
 }
 
 // AddSong stores song with the size bytes read from data. The audio is copied
-// into the blob incrementally, never held whole in memory.
-func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int64) (id int64, err error) {
+// into the blob incrementally, never held whole in memory. If the catalog
+// already holds the same audio, AddSong returns that song's id and added false.
+func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int64) (id int64, added bool, err error) {
+	var existing int64
 	err = s.raw(ctx, func(c *sqlite3.Conn) (err error) {
 		tx, err := c.BeginImmediate()
 		if err != nil {
@@ -107,19 +114,48 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 			return err
 		}
 		defer blob.Close()
-		n, err := io.Copy(blob, io.LimitReader(data, size))
+		// The hash is only known once the audio has streamed into the blob, so
+		// a duplicate is detected after the copy and its rows rolled back.
+		hash := sha256.New()
+		n, err := io.Copy(blob, io.TeeReader(io.LimitReader(data, size), hash))
 		if err != nil {
 			return err
 		}
 		if n < size {
 			return fmt.Errorf("got %d of %d bytes: %w", n, size, io.ErrUnexpectedEOF)
 		}
-		return nil
+		sum := hash.Sum(nil)
+
+		find, _, err := c.Prepare(`SELECT id FROM songs WHERE sha256 = ?`)
+		if err != nil {
+			return err
+		}
+		defer find.Close()
+		find.BindBlob(1, sum)
+		if find.Step() {
+			existing = find.ColumnInt64(0)
+			return errDuplicate
+		}
+		if err := find.Err(); err != nil {
+			return err
+		}
+
+		set, _, err := c.Prepare(`UPDATE songs SET sha256 = ? WHERE id = ?`)
+		if err != nil {
+			return err
+		}
+		defer set.Close()
+		set.BindBlob(1, sum)
+		set.BindInt64(2, id)
+		return set.Exec()
 	})
-	if err != nil {
-		return 0, fmt.Errorf("add song %q: %w", song.Title, err)
+	if errors.Is(err, errDuplicate) {
+		return existing, false, nil
 	}
-	return id, nil
+	if err != nil {
+		return 0, false, fmt.Errorf("add song %q: %w", song.Title, err)
+	}
+	return id, true, nil
 }
 
 // WithAudio calls fn with the audio of song id. The reader is only valid

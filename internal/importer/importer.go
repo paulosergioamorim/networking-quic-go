@@ -79,7 +79,7 @@ func importFile(ctx context.Context, st *store.Store, path string) error {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	_, err = st.AddSong(ctx, song, f, info.Size())
+	_, _, err = st.AddSong(ctx, song, f, info.Size())
 	return err
 }
 

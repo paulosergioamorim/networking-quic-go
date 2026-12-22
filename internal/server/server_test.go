@@ -123,7 +123,7 @@ func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	}
 	t.Cleanup(func() { st.Close() })
 
-	id, err := st.AddSong(context.Background(),
+	id, _, err := st.AddSong(context.Background(),
 		store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		bytes.NewReader(audio), int64(len(audio)))
 	if err != nil {
