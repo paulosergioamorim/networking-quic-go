@@ -85,6 +85,10 @@ semáforo), sessões no `store`.
 - [x] Reordenar (mover da posição i para j) mantém as posições contíguas
 - [x] `DeleteSong` tira a música do catálogo e das playlists, sem deixar buracos
 
+### Observabilidade
+
+- [x] Cada requisição, por HTTP/3 ou TCP, gera uma linha de log (método, caminho, protocolo, status, duração, origem)
+
 ### Admin
 
 - [x] `PATCH /admin/songs/{id}`: só o admin altera título e artista

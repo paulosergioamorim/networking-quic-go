@@ -14,9 +14,10 @@ import (
 )
 
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
-// ctx is done or either transport fails. With QLOGDIR set, each QUIC connection
-// is traced to a qlog file there.
+// ctx is done or either transport fails. Each request is logged. With QLOGDIR
+// set, each QUIC connection is traced to a qlog file there.
 func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler) error {
+	h = logAccess(h)
 	h3 := &http3.Server{
 		Handler:   h,
 		TLSConfig: http3.ConfigureTLSConfig(tlsConf),
