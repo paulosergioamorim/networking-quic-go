@@ -10,9 +10,9 @@ prática: transporte sobre UDP, TLS 1.3 obrigatório, descoberta via `Alt-Svc` e
 de conexão (RTT, perdas).
 
 > **Estado:** v0.1 (tocar) em andamento. Já funcionam o servidor HTTP/3 com fallback TCP,
-> o import de MP3, a página do catálogo e o streaming de áudio com seek. Contas,
-> playlists, upload pela web e métricas vêm nas próximas fases. O plano completo está em
-> [`SCOPE.md`](SCOPE.md), e a lista de testes em [`TODO.md`](TODO.md).
+> o import de MP3, a página do catálogo com player (htmx) e o streaming de áudio com
+> seek. Contas, playlists, upload pela web e métricas vêm nas próximas fases. O plano
+> completo está em [`SCOPE.md`](SCOPE.md), e a lista de testes em [`TODO.md`](TODO.md).
 
 ## Arquitetura
 
@@ -62,7 +62,7 @@ de conexão (RTT, perdas).
 | [quic-go](https://github.com/quic-go/quic-go) (`http3`) | QUIC e HTTP/3 |
 | [ncruces/go-sqlite3](https://github.com/ncruces/go-sqlite3) | SQLite sem cgo, com blob I/O incremental |
 | [dhowden/tag](https://github.com/dhowden/tag) | Leitura de tags ID3 (título, artista) |
-| htmx (embutido no binário; ainda não integrado) | Interface web sem framework JS |
+| [htmx](https://htmx.org) 2.0.11 (embutido no binário) | Interface web sem framework JS: o player é trocado por fragmentos HTML |
 | [mkcert](https://github.com/FiloSottile/mkcert) | Certificado local confiável (exigido pelo QUIC no navegador) |
 
 ## Executar localmente
@@ -83,6 +83,19 @@ mkcert -cert-file cert.pem -key-file key.pem localhost 127.0.0.1 ::1
 
 Os arquivos `cert.pem` e `key.pem` ficam na raiz do projeto, onde o servidor os procura
 por padrão. O `.gitignore` já os exclui.
+
+> **Navegador em Flatpak ou Snap** (Zen, Firefox Snap etc.): o `mkcert -install` só
+> registra a CA no sistema e nos perfis em `~/.mozilla/firefox`. Com o navegador fechado,
+> importe-a no perfil dele:
+>
+> ```sh
+> certutil -A -d "sql:<diretório do perfil>" -t "C,," -n "mkcert development CA" \
+>   -i "$(mkcert -CAROOT)/rootCA.pem"
+> ```
+>
+> No Zen em Flatpak, o perfil fica em `~/.var/app/app.zen_browser.zen/.zen/<perfil>`.
+> Sem isso, o navegador até abre a página por HTTP/2 se você aceitar o aviso de
+> segurança, mas nunca usa HTTP/3: o QUIC não aceita exceções de certificado.
 
 ### 2. Importar músicas
 
@@ -119,8 +132,9 @@ Ctrl-C encerra o servidor de forma limpa.
 ### 4. Cliente web
 
 - **Catálogo:** <https://localhost:8443/>
-- **Tocar uma música:** `https://localhost:8443/songs/{id}/audio`, que abre o player do
-  próprio navegador, com seek. O botão de play na página vem com o htmx.
+- **Tocar:** o botão ▶ de cada música pede `/player/{id}` e o htmx troca o `<audio>` do
+  rodapé, que fica fora da região trocada pela navegação. O áudio vem de
+  `/songs/{id}/audio`, com seek por requisições `Range`.
 
 Para confirmar que o navegador está em **HTTP/3**, abra o DevTools, vá na aba Network e
 ative a coluna **Protocol**. A primeira requisição sai como `h2` (é nela que chega o
