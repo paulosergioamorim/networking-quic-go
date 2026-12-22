@@ -102,8 +102,12 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 			return err
 		}
 		defer blob.Close()
-		if _, err := io.Copy(blob, io.LimitReader(data, size)); err != nil {
+		n, err := io.Copy(blob, io.LimitReader(data, size))
+		if err != nil {
 			return err
+		}
+		if n < size {
+			return fmt.Errorf("got %d of %d bytes: %w", n, size, io.ErrUnexpectedEOF)
 		}
 		return nil
 	})
