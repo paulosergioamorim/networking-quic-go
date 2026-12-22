@@ -58,7 +58,8 @@ func parseHeader(h [4]byte) (size, rate int, err error) {
 	if bitrate == 0 || rate == 0 {
 		return 0, 0, errBadHeader
 	}
-	return samplesV1L3 / 8 * bitrate / rate, rate, nil
+	padding := int(h[2] >> 1 & 1)
+	return samplesV1L3/8*bitrate/rate + padding, rate, nil
 }
 
 // skipID3v2 discards the ID3v2 tag at the start of the stream, if any.

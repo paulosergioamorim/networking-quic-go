@@ -23,6 +23,8 @@ func TestDuration(t *testing.T) {
 		// 100 frames * 1152 samples / 44100 Hz = 2.6122 s
 		{"constant bitrate", frames(100, mpeg1Header, 417), 2612},
 		{"leading ID3v2 tag", concat(id3v2Tag, frames(100, mpeg1Header, 417)), 2612},
+		// Padding bit set (0x92 = 0x90 | 0x02): each frame is one byte longer.
+		{"padded frames", frames(100, []byte{0xFF, 0xFB, 0x92, 0x64}, 418), 2612},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
