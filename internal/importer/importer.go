@@ -15,22 +15,40 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+type Report struct {
+	Added   int
+	Skipped []Skip
+}
+
+// Skip is a file left out of the catalog, and why.
+type Skip struct {
+	Path string
+	Err  error
+}
+
 // Dir adds every .mp3 file directly inside dir to the catalog.
-func Dir(ctx context.Context, st *store.Store, dir string) error {
+func Dir(ctx context.Context, st *store.Store, dir string) (Report, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return fmt.Errorf("import %s: %w", dir, err)
+		return Report{}, fmt.Errorf("import %s: %w", dir, err)
 	}
+	var report Report
 	for _, e := range entries {
 		if !e.Type().IsRegular() || !strings.EqualFold(filepath.Ext(e.Name()), ".mp3") {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		if err := importFile(ctx, st, path); err != nil {
-			return fmt.Errorf("import %s: %w", path, err)
+		err := importFile(ctx, st, path)
+		switch {
+		case errors.Is(err, mp3.ErrNotMP3):
+			report.Skipped = append(report.Skipped, Skip{Path: path, Err: err})
+		case err != nil:
+			return report, fmt.Errorf("import %s: %w", path, err)
+		default:
+			report.Added++
 		}
 	}
-	return nil
+	return report, nil
 }
 
 func importFile(ctx context.Context, st *store.Store, path string) error {
@@ -44,16 +62,20 @@ func importFile(ctx context.Context, st *store.Store, path string) error {
 		return err
 	}
 
-	song, err := metadata(f, path)
+	// Validate the content before reading tags: the tag reader fails on
+	// files shorter than an ID3v1 tag instead of reporting no tags.
+	duration, err := mp3.Duration(f)
 	if err != nil {
 		return err
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if song.Duration, err = mp3.Duration(f); err != nil {
+	song, err := metadata(f, path)
+	if err != nil {
 		return err
 	}
+	song.Duration = duration
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}

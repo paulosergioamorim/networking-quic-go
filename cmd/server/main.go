@@ -46,7 +46,12 @@ func runImport(args []string) error {
 		return err
 	}
 	defer st.Close()
-	return importer.Dir(context.Background(), st, fs.Arg(0))
+	report, err := importer.Dir(context.Background(), st, fs.Arg(0))
+	for _, skip := range report.Skipped {
+		slog.Warn("skipped", "file", skip.Path, "err", skip.Err)
+	}
+	slog.Info("import done", "added", report.Added, "skipped", len(report.Skipped))
+	return err
 }
 
 func runServe(args []string) error {

@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
+	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -44,6 +46,36 @@ func TestDirRecordsDuration(t *testing.T) {
 	}
 }
 
+func TestDirSkipsNonMP3(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "good.mp3", mp3Frames)
+	writeFile(t, dir, "fake.mp3", []byte("just some text, no audio here"))
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+
+	report, err := importer.Dir(ctx, st, dir)
+	if err != nil {
+		t.Fatalf("Dir with a non-MP3 file: got err %v, want it skipped", err)
+	}
+	if report.Added != 1 || len(report.Skipped) != 1 ||
+		filepath.Base(report.Skipped[0].Path) != "fake.mp3" || !errors.Is(report.Skipped[0].Err, mp3.ErrNotMP3) {
+		t.Fatalf("got report %+v, want 1 added and fake.mp3 skipped with ErrNotMP3", report)
+	}
+
+	songs, err := st.Songs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].Title != "good" {
+		t.Fatalf("got songs %+v, want only good", songs)
+	}
+}
+
 // importDir imports dir into a fresh store and returns the resulting catalog.
 func importDir(t *testing.T, dir string) []store.Song {
 	t.Helper()
@@ -55,7 +87,7 @@ func importDir(t *testing.T, dir string) []store.Song {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 
-	if err := importer.Dir(ctx, st, dir); err != nil {
+	if _, err := importer.Dir(ctx, st, dir); err != nil {
 		t.Fatal(err)
 	}
 	songs, err := st.Songs(ctx)

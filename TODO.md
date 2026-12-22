@@ -19,7 +19,7 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] `mp3.Duration`: último frame truncado não invalida o arquivo
 - [x] `server import` grava `duration_ms` e `Songs` a devolve
 - [ ] Reimportar o mesmo arquivo não duplica a música (`sha256 UNIQUE`)
-- [ ] Arquivo que não é MP3 é ignorado pelo import, com aviso
+- [x] Arquivo que não é MP3 é ignorado pelo import, com aviso
 - [ ] `GET /` lista as músicas do catálogo (título, artista, duração)
 - [ ] Clicar numa música toca no `<audio>`, que fica fora da região trocada pelo htmx
 - [ ] htmx servido embutido pelo binário (`embed`), sem CDN
