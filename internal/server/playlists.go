@@ -124,7 +124,7 @@ func deletePlaylist(st *store.Store) http.HandlerFunc {
 }
 
 // playlistPlayer is the player of the track at {position}, which asks for the
-// following position when the track ends.
+// following position when the track ends, unless it is the last.
 func playlistPlayer(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
@@ -142,7 +142,10 @@ func playlistPlayer(st *store.Store) http.HandlerFunc {
 			serverError(w, "playlist player", err)
 			return
 		}
-		next := fmt.Sprintf("/playlists/%d/player/%d", id, position+1)
+		var next string
+		if position+1 < len(songs) {
+			next = fmt.Sprintf("/playlists/%d/player/%d", id, position+1)
+		}
 		render(w, "player.html", playerData{Song: songs[position], Next: next})
 	}
 }

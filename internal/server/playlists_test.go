@@ -503,6 +503,12 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 		t.Errorf("GET %s1: got %d %q, want song %d and the next one on ended", player, second.Code, body, songs[0])
 	}
 
+	// No loop, and no request for a track that is not there.
+	last := get(ana, player+"2")
+	if last.Code != http.StatusOK || strings.Contains(last.Body.String(), "hx-get") {
+		t.Errorf("GET %s2, the last track: got %d %q, want a player that asks for nothing more", player, last.Code, last.Body.String())
+	}
+
 	for name, rec := range map[string]*httptest.ResponseRecorder{
 		"another user":             get(bia, player+"0"),
 		"past the end":             get(ana, player+"3"),
