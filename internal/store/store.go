@@ -41,7 +41,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 `
 
-var ErrNotFound = errors.New("not found")
+var (
+	ErrNotFound      = errors.New("not found")
+	ErrUsernameTaken = errors.New("username taken")
+)
 
 type Store struct {
 	db *sql.DB

@@ -7,12 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/ncruces/go-sqlite3"
 )
 
-// CreateUser adds a user with an already hashed password and returns its id.
+// CreateUser adds a user with an already hashed password and returns its id,
+// or ErrUsernameTaken.
 func (s *Store) CreateUser(ctx context.Context, username, passwordHash string) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `INSERT INTO users (username, password_hash) VALUES (?, ?)`,
 		username, passwordHash)
+	if errors.Is(err, sqlite3.CONSTRAINT_UNIQUE) {
+		return 0, fmt.Errorf("create user %q: %w", username, ErrUsernameTaken)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("create user %q: %w", username, err)
 	}
