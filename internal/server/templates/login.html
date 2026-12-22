@@ -13,13 +13,15 @@
 <div class="gate-forms">
 <form method="post" action="/login" class="gate-form">
 <h2>Entrar</h2>
+{{with .LoginError}}<p class="form-error" role="alert">{{.}}</p>
+{{end -}}
 <label>Usuário<input name="username" required autocomplete="username"></label>
 <label>Senha<input name="password" type="password" required autocomplete="current-password"></label>
 <button class="btn-primary">Entrar</button>
 </form>
 <form method="post" action="/register" class="gate-form">
 <h2>Criar conta</h2>
-{{with .}}<p class="form-error" role="alert">{{.}}</p>
+{{with .RegisterError}}<p class="form-error" role="alert">{{.}}</p>
 {{end -}}
 <label>Usuário<input name="username" required autocomplete="username"></label>
 <label>Senha (mínimo de 15 caracteres)<input name="password" type="password" required minlength="15" autocomplete="new-password"></label>

@@ -22,10 +22,20 @@ const (
 	minPasswordLength = 15
 )
 
+// loginPage is what login.html shows besides its two forms.
+type loginPage struct {
+	LoginError, RegisterError string
+}
+
+// rejectLogin answers an unknown user and a wrong password alike.
+func rejectLogin(w http.ResponseWriter) {
+	renderStatus(w, http.StatusUnauthorized, "login.html", loginPage{LoginError: "Usuário ou senha inválidos."})
+}
+
 func addAuthRoutes(mux *http.ServeMux, st *store.Store) {
 	hasher := auth.NewHasher(auth.DefaultParams, auth.NewSemaphore(maxConcurrentHashes))
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		render(w, "login.html", nil)
+		render(w, "login.html", loginPage{})
 	})
 	mux.HandleFunc("POST /register", register(st, hasher))
 	mux.HandleFunc("POST /login", login(st, hasher))
@@ -35,8 +45,9 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		password := r.PostFormValue("password")
 		if utf8.RuneCountInString(password) < minPasswordLength {
-			renderStatus(w, http.StatusUnprocessableEntity, "login.html",
-				fmt.Sprintf("A senha precisa de pelo menos %d caracteres.", minPasswordLength))
+			renderStatus(w, http.StatusUnprocessableEntity, "login.html", loginPage{
+				RegisterError: fmt.Sprintf("A senha precisa de pelo menos %d caracteres.", minPasswordLength),
+			})
 			return
 		}
 		hash, err := hasher.Hash(r.Context(), password)
@@ -46,7 +57,7 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 		}
 		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
 		if errors.Is(err, store.ErrUsernameTaken) {
-			renderStatus(w, http.StatusConflict, "login.html", "Esse usuário já existe.")
+			renderStatus(w, http.StatusConflict, "login.html", loginPage{RegisterError: "Esse usuário já existe."})
 			return
 		}
 		if err != nil {
@@ -61,7 +72,11 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, hash, err := st.PasswordHash(r.Context(), r.PostFormValue("username"))
 		if errors.Is(err, store.ErrNotFound) {
-			http.Error(w, "usuário ou senha inválidos", http.StatusUnauthorized)
+			if err := hasher.VerifyMissing(r.Context(), r.PostFormValue("password")); err != nil {
+				serverError(w, "login", err)
+				return
+			}
+			rejectLogin(w)
 			return
 		}
 		if err != nil {
@@ -74,7 +89,7 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			return
 		}
 		if !ok {
-			http.Error(w, "usuário ou senha inválidos", http.StatusUnauthorized)
+			rejectLogin(w)
 			return
 		}
 		startSession(w, r, st, id)
