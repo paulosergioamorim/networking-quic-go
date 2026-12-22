@@ -449,3 +449,69 @@ func TestDeletePlaylist(t *testing.T) {
 		t.Errorf("DELETE %s: got %d %q, want 200 with the list of what is left", path, rec.Code, body)
 	}
 }
+
+func TestPlayPlaylistFromATrack(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var songs []int64
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		songs = append(songs, song)
+	}
+	// Playlist order differs from catalog order: c, a, b.
+	for _, i := range []int{2, 0, 1} {
+		if err := st.AddToPlaylist(ctx, anaID, playlist, songs[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	get := func(cookies []*http.Cookie, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	player := fmt.Sprintf("/playlists/%d/player/", playlist)
+
+	page := get(ana, fmt.Sprintf("/playlists/%d", playlist)).Body.String()
+	if !strings.Contains(page, `hx-get="`+player+`0"`) || !strings.Contains(page, `hx-get="`+player+`2"`) {
+		t.Errorf("playlist page cannot start at each track: %q", page)
+	}
+
+	second := get(ana, player+"1")
+	body := second.Body.String()
+	if second.Code != http.StatusOK ||
+		!strings.Contains(body, fmt.Sprintf(`src="/songs/%d/audio"`, songs[0])) ||
+		!strings.Contains(body, `hx-get="`+player+`2"`) || !strings.Contains(body, `hx-trigger="ended"`) {
+		t.Errorf("GET %s1: got %d %q, want song %d and the next one on ended", player, second.Code, body, songs[0])
+	}
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"another user":             get(bia, player+"0"),
+		"past the end":             get(ana, player+"3"),
+		"negative position":        get(ana, player+"-1"),
+		"position not a number":    get(ana, player+"abc"),
+		"playlist id not a number": get(ana, "/playlists/abc/player/0"),
+	} {
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", name, rec.Code)
+		}
+	}
+}

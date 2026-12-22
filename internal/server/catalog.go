@@ -44,6 +44,12 @@ func catalog(st *store.Store) http.HandlerFunc {
 	}
 }
 
+// playerData is what player.html shows.
+type playerData struct {
+	store.Song
+	Next string // path of the player to swap in when this song ends, if any
+}
+
 func player(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
@@ -60,7 +66,7 @@ func player(st *store.Store) http.HandlerFunc {
 			serverError(w, "player", err)
 			return
 		}
-		render(w, "player.html", song)
+		render(w, "player.html", playerData{Song: song})
 	}
 }
 

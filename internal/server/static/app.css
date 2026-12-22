@@ -292,6 +292,20 @@ code {
 	color: var(--chalk);
 }
 
+/* The handle stays beside the number, which gives way to the play button. */
+.num-cell {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+	justify-content: center;
+}
+
+.num-cell .track-num,
+.num-cell .play {
+	min-width: 2rem;
+	margin: 0;
+}
+
 .drag-handle {
 	cursor: grab;
 	user-select: none;

@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
+	mux.HandleFunc("GET /playlists/{id}/player/{position}", playlistPlayer(st))
 	mux.HandleFunc("PUT /playlists/{id}", renamePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}", deletePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
@@ -118,6 +120,30 @@ func deletePlaylist(st *store.Store) http.HandlerFunc {
 			return
 		}
 		renderPlaylists(w, r, st, http.StatusOK, "")
+	}
+}
+
+// playlistPlayer is the player of the track at {position}, which asks for the
+// following position when the track ends.
+func playlistPlayer(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		position, err := strconv.Atoi(r.PathValue("position"))
+		if !ok || err != nil {
+			notFound(w)
+			return
+		}
+		songs, err := st.PlaylistSongs(r.Context(), sessionUserID(r), id)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && (position < 0 || position >= len(songs))) {
+			notFound(w)
+			return
+		}
+		if err != nil {
+			serverError(w, "playlist player", err)
+			return
+		}
+		next := fmt.Sprintf("/playlists/%d/player/%d", id, position+1)
+		render(w, "player.html", playerData{Song: songs[position], Next: next})
 	}
 }
 

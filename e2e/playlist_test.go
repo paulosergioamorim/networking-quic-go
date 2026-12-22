@@ -249,6 +249,45 @@ func TestAdminEditsCatalog(t *testing.T) {
 	wantSong("blank title is refused", "Aquarela", "Toquinho")
 }
 
+func TestPlaylistPlaysInSequence(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	var ids []int64
+	for _, title := range []string{"a", "b", "c"} {
+		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		must(t, err)
+		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
+		ids = append(ids, id)
+	}
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+
+	playing := func(step string, id int64, title string) {
+		t.Helper()
+		src := fmt.Sprintf("/songs/%d/audio", id)
+		selector := fmt.Sprintf(`#player[src="%s"]:not(.htmx-settling):not(.htmx-added)`, src)
+		if err := page.Locator(selector).WaitFor(); err != nil {
+			t.Fatalf("%s: player never got %s: %v", step, src, err)
+		}
+		if err := page.Locator(fmt.Sprintf(`#now-playing .now-title:text-is("%s")`, title)).WaitFor(); err != nil {
+			t.Fatalf("%s: now playing never showed %q: %v", step, title, err)
+		}
+	}
+	// The files are not real audio, so the end of a track is simulated.
+	end := func() {
+		t.Helper()
+		// htmx wires the new player up just after swapping it in.
+		page.WaitForTimeout(100)
+		must(t, page.Locator("#player").DispatchEvent("ended", nil))
+	}
+
+	row := page.Locator("tbody tr").Nth(1)
+	must(t, row.Hover())
+	must(t, row.Locator(".play").Click())
+	playing("play the second track", ids[1], "b")
+	end()
+	playing("after it ends", ids[2], "c")
+}
+
 func newPage(t *testing.T, baseURL string) playwright.Page {
 	t.Helper()
 	pw, err := playwright.Run()

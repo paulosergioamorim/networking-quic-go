@@ -96,7 +96,7 @@ semáforo), sessões no `store`.
 
 ### Reprodução em sequência
 
-- [ ] Tocar a playlist a partir da faixa k: o player traz a próxima faixa no `hx-get` do `ended`
+- [x] Tocar a playlist a partir da faixa k: o player traz a próxima faixa no `hx-get` do `ended`
 - [ ] `ended` na última faixa para (sem loop)
 - [ ] Navegar entre páginas não troca o player
 
