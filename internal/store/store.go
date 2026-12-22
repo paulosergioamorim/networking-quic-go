@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
 	id            INTEGER PRIMARY KEY,
 	username      TEXT NOT NULL UNIQUE,
 	password_hash TEXT NOT NULL,
-	is_admin      INTEGER NOT NULL DEFAULT 0,
+	is_admin      INTEGER NOT NULL DEFAULT 0 CHECK (is_admin in (0, 1)),
 	created_at    INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE TABLE IF NOT EXISTS sessions (
