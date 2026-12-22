@@ -8,6 +8,7 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
@@ -89,6 +90,42 @@ func TestDragTrack(t *testing.T) {
 	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 2))
 	drag(2, 0)
 	wantTitles("rejected move reloads", "a", "b")
+}
+
+func TestDeletePlaylist(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	_, err := page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
+	must(t, err)
+
+	accept := false
+	page.OnDialog(func(d playwright.Dialog) {
+		if accept {
+			d.Accept()
+		} else {
+			d.Dismiss()
+		}
+	})
+	button := page.Locator(".delete-playlist")
+
+	must(t, button.Click())
+	if _, err := st.Playlist(ctx, userID, playlist); err != nil {
+		t.Fatalf("playlist after dismissing the confirmation: %v", err)
+	}
+
+	accept = true
+	must(t, button.Click())
+	must(t, page.WaitForURL("**/playlists"))
+	must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
+	if _, err := st.Playlist(ctx, userID, playlist); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("playlist after confirming: got err %v, want ErrNotFound", err)
+	}
+	mark, err := page.Evaluate(`document.querySelector("#player").dataset.mark`)
+	must(t, err)
+	if mark != "kept" {
+		t.Errorf("player mark after deleting: got %v, want it untouched", mark)
+	}
 }
 
 // signedIn serves a fresh site, registers a user through the page and gives that

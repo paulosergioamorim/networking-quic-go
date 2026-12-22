@@ -300,6 +300,8 @@ code {
 
 .sortable-ghost { opacity: 0.4; }
 
+.delete-playlist { margin-bottom: 2rem; }
+
 /* Play bar. */
 
 .playbar {

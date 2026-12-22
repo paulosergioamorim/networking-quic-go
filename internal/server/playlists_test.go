@@ -398,3 +398,54 @@ func TestRenamePlaylist(t *testing.T) {
 		}
 	}
 }
+
+func TestDeletePlaylist(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	ana := register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doomed, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist(ctx, anaID, "Samba"); err != nil {
+		t.Fatal(err)
+	}
+
+	send := func(cookies []*http.Cookie, method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		for _, c := range cookies {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	path := fmt.Sprintf("/playlists/%d", doomed)
+
+	if page := send(ana, http.MethodGet, path).Body.String(); !strings.Contains(page, `hx-delete="`+path+`"`) {
+		t.Errorf("playlist page offers no way to delete it: %q", page)
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"another user":    send(bia, http.MethodDelete, path),
+		"id not a number": send(ana, http.MethodDelete, "/playlists/abc"),
+	} {
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", name, rec.Code)
+		}
+	}
+	if _, err := st.Playlist(ctx, anaID, doomed); err != nil {
+		t.Fatalf("playlist after rejected deletes: %v", err)
+	}
+
+	rec := send(ana, http.MethodDelete, path)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || strings.Contains(body, "Rock") || !strings.Contains(body, "Samba") {
+		t.Errorf("DELETE %s: got %d %q, want 200 with the list of what is left", path, rec.Code, body)
+	}
+}

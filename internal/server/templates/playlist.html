@@ -20,6 +20,7 @@
 			<label>Nome <input name="name" value="{{.Name}}" required></label>
 			<button class="btn-secondary">Renomear</button>
 		</form>
+		<button class="row-action delete-playlist" hx-delete="/playlists/{{.ID}}" hx-confirm="Apagar a playlist “{{.Name}}”?" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-replace-url="/playlists">Apagar playlist</button>
 		{{with .Error}}
 			<p class="form-error" role="alert">{{.}}</p>
 		{{end}}

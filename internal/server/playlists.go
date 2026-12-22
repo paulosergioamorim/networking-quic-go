@@ -14,6 +14,7 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
 	mux.HandleFunc("PUT /playlists/{id}", renamePlaylist(st))
+	mux.HandleFunc("DELETE /playlists/{id}", deletePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
 	mux.HandleFunc("POST /playlists/{id}/tracks/{position}/move", moveTrack(st))
 	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
@@ -95,6 +96,28 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 			return
 		}
 		renderPlaylist(w, r, st, id, http.StatusOK, "")
+	}
+}
+
+// deletePlaylist answers with the list of playlists, which htmx swaps in place of
+// the page that is gone.
+func deletePlaylist(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		if !ok {
+			notFound(w)
+			return
+		}
+		err := st.DeletePlaylist(r.Context(), sessionUserID(r), id)
+		if errors.Is(err, store.ErrNotFound) {
+			notFound(w)
+			return
+		}
+		if err != nil {
+			serverError(w, "delete playlist", err)
+			return
+		}
+		renderPlaylists(w, r, st, http.StatusOK, "")
 	}
 }
 

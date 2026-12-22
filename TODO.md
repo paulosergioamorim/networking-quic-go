@@ -79,7 +79,7 @@ semáforo), sessões no `store`.
 - [x] Mover uma faixa (rota)
 - [x] Arrastar uma faixa na página da playlist (SortableJS)
 - [x] Renomear a playlist
-- [ ] Apagar a playlist
+- [x] Apagar a playlist
 - [x] Adicionar música vai para o fim (só na própria playlist)
 - [x] Remover música fecha o buraco nas posições
 - [x] Reordenar (mover da posição i para j) mantém as posições contíguas
