@@ -122,7 +122,7 @@ semáforo), sessões no `store`.
 
 ### conn_samples
 
-- [ ] `store` grava uma amostra e a devolve no histórico
+- [x] `store` grava uma amostra e a devolve no histórico
 - [ ] Amostras além da retenção são apagadas
 - [ ] `-metrics-interval` amostra as conexões ativas; desligado por padrão
 - [ ] `/admin/stats` mostra o histórico

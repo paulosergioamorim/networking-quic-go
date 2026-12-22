@@ -51,6 +51,23 @@ CREATE TABLE IF NOT EXISTS playlist_songs (
 	song_id     INTEGER NOT NULL REFERENCES songs(id),
 	PRIMARY KEY (playlist_id, position)
 );
+CREATE TABLE IF NOT EXISTS conn_samples (
+	conn_id          TEXT NOT NULL,
+	user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	ts               INTEGER NOT NULL, -- unix seconds
+	min_rtt_us       INTEGER NOT NULL,
+	latest_rtt_us    INTEGER NOT NULL,
+	srtt_us          INTEGER NOT NULL,
+	rttvar_us        INTEGER NOT NULL,
+	bytes_sent       INTEGER NOT NULL,
+	bytes_received   INTEGER NOT NULL,
+	bytes_lost       INTEGER NOT NULL,
+	packets_sent     INTEGER NOT NULL,
+	packets_received INTEGER NOT NULL,
+	packets_lost     INTEGER NOT NULL,
+	PRIMARY KEY (conn_id, ts)
+);
+CREATE INDEX IF NOT EXISTS conn_samples_ts ON conn_samples(ts);
 `
 
 var (

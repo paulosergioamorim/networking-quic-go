@@ -1,0 +1,40 @@
+package store_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+)
+
+func TestAddConnSample(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+	// Every value differs, so that two swapped columns do not go unnoticed.
+	want := store.ConnSample{
+		ConnID:          "c1",
+		UserID:          userID,
+		Time:            time.Unix(1_800_000_000, 0),
+		MinRTT:          1001 * time.Microsecond,
+		LatestRTT:       1002 * time.Microsecond,
+		SmoothedRTT:     1003 * time.Microsecond,
+		RTTVar:          1004 * time.Microsecond,
+		BytesSent:       11,
+		BytesReceived:   12,
+		BytesLost:       13,
+		PacketsSent:     14,
+		PacketsReceived: 15,
+		PacketsLost:     16,
+	}
+
+	if err := st.AddConnSample(ctx, want); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := st.ConnSamples(ctx)
+	if err != nil || !slices.Equal(got, []store.ConnSample{want}) {
+		t.Fatalf("ConnSamples: got %+v, err %v; want %+v", got, err, want)
+	}
+}
