@@ -66,13 +66,17 @@ func runAdmin(args []string) error {
 	fs := flag.NewFlagSet("admin", flag.ExitOnError)
 	dbPath := fs.String("db", "music.db", "SQLite database file")
 	fs.Parse(args)
+	action := fs.Arg(0)
+	if fs.NArg() != 2 || action != "grant" && action != "revoke" {
+		return fmt.Errorf("usage: server admin [-db music.db] grant|revoke <username>")
+	}
 
 	st, err := store.Open(*dbPath)
 	if err != nil {
 		return err
 	}
 	defer st.Close()
-	return st.SetAdmin(context.Background(), fs.Arg(1), fs.Arg(0) == "grant")
+	return st.SetAdmin(context.Background(), fs.Arg(1), action == "grant")
 }
 
 func runServe(args []string) error {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,5 +67,30 @@ func TestAdminGrantAndRevoke(t *testing.T) {
 			t.Fatalf("admin %s: %v\n%s", step.action, err, out)
 		}
 		wantAdmin(t, st, id, step.admin)
+	}
+}
+
+func TestAdminRejects(t *testing.T) {
+	for name, args := range map[string][]string{
+		"unknown user":    {"grant", "bia"},
+		"unknown action":  {"promote", "ana"},
+		"no username":     {"grant"},
+		"extra arguments": {"revoke", "ana", "bia"},
+		"nothing":         {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, st, id := dbWithUser(t)
+			if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+				t.Fatal(err)
+			}
+
+			out, err := command(t, append([]string{"admin", "-db", db}, args...)...)
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) {
+				t.Fatalf("admin %q: got err %v, want a non-zero exit\n%s", args, err, out)
+			}
+			// A mistyped command must not change anyone's role.
+			wantAdmin(t, st, id, true)
+		})
 	}
 }

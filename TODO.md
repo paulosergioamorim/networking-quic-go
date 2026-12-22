@@ -64,7 +64,7 @@ semáforo), sessões no `store`.
 
 ### CLI
 
-- [ ] `server admin grant|revoke <username>` altera `is_admin`; usuário inexistente → erro e saída ≠ 0
+- [x] `server admin grant|revoke <username>` altera `is_admin`; usuário inexistente → erro e saída ≠ 0
 
 ### Playlists
 
