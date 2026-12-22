@@ -8,7 +8,9 @@ import (
 	"time"
 )
 
-var errBadHeader = errors.New("bad frame header")
+var ErrNotMP3 = errors.New("not an MP3 stream")
+
+var errBadHeader = fmt.Errorf("%w: bad frame header", ErrNotMP3)
 
 // Layer III bitrates in kbit/s, by bitrate index; 0 is free format.
 var (
@@ -44,7 +46,7 @@ func Duration(r io.Reader) (time.Duration, error) {
 		rate = f.rate
 	}
 	if rate == 0 {
-		return 0, nil
+		return 0, fmt.Errorf("%w: no audio frames", ErrNotMP3)
 	}
 	return time.Duration(samples) * time.Second / time.Duration(rate), nil
 }

@@ -2,6 +2,7 @@ package mp3_test
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
@@ -40,6 +41,25 @@ func TestDuration(t *testing.T) {
 			}
 			if got.Milliseconds() != tt.wantMs {
 				t.Fatalf("got %v, want %dms", got, tt.wantMs)
+			}
+		})
+	}
+}
+
+func TestDurationNotMP3(t *testing.T) {
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{"text", []byte("just some text, no audio here")},
+		{"empty", nil},
+		{"tag without frames", id3v2Tag},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := mp3.Duration(bytes.NewReader(tt.data))
+			if !errors.Is(err, mp3.ErrNotMP3) {
+				t.Fatalf("got err %v, want ErrNotMP3", err)
 			}
 		})
 	}
