@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"time"
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS songs (
 	id     INTEGER PRIMARY KEY,
 	title  TEXT NOT NULL,
 	artist TEXT NOT NULL,
+	duration_ms INTEGER NOT NULL,
 	mime   TEXT NOT NULL,
 	size   INTEGER NOT NULL
 );
@@ -35,10 +37,11 @@ type Store struct {
 }
 
 type Song struct {
-	ID     int64 // set by the store; ignored by AddSong
-	Title  string
-	Artist string
-	Mime   string
+	ID       int64 // set by the store; ignored by AddSong
+	Title    string
+	Artist   string
+	Mime     string
+	Duration time.Duration
 }
 
 func Open(path string) (*Store, error) {
@@ -73,15 +76,16 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		defer tx.End(&err)
 
-		stmt, _, err := c.Prepare(`INSERT INTO songs (title, artist, mime, size) VALUES (?, ?, ?, ?)`)
+		stmt, _, err := c.Prepare(`INSERT INTO songs (title, artist, duration_ms, mime, size) VALUES (?, ?, ?, ?, ?)`)
 		if err != nil {
 			return err
 		}
 		defer stmt.Close()
 		stmt.BindText(1, song.Title)
 		stmt.BindText(2, song.Artist)
-		stmt.BindText(3, song.Mime)
-		stmt.BindInt64(4, size)
+		stmt.BindInt64(3, song.Duration.Milliseconds())
+		stmt.BindText(4, song.Mime)
+		stmt.BindInt64(5, size)
 		if err := stmt.Exec(); err != nil {
 			return err
 		}
@@ -164,7 +168,7 @@ func (s *Store) raw(ctx context.Context, fn func(*sqlite3.Conn) error) error {
 
 // Songs lists the catalog in insertion order.
 func (s *Store) Songs(ctx context.Context) ([]Song, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, artist, mime FROM songs ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, artist, duration_ms, mime FROM songs ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list songs: %w", err)
 	}
@@ -172,9 +176,11 @@ func (s *Store) Songs(ctx context.Context) ([]Song, error) {
 	var songs []Song
 	for rows.Next() {
 		var song Song
-		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Mime); err != nil {
+		var durationMs int64
+		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &durationMs, &song.Mime); err != nil {
 			return nil, fmt.Errorf("list songs: %w", err)
 		}
+		song.Duration = time.Duration(durationMs) * time.Millisecond
 		songs = append(songs, song)
 	}
 	if err := rows.Err(); err != nil {

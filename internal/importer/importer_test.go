@@ -18,6 +18,36 @@ func TestDirAddsEachMP3(t *testing.T) {
 	writeFile(t, dir, "tagged.mp3", id3v23(map[string]string{"TIT2": "Song Title", "TPE1": "The Artist"}))
 	writeFile(t, dir, "Untagged Name.mp3", mp3Frames)
 
+	got := map[string]string{}
+	for _, s := range importDir(t, dir) {
+		got[s.Title] = s.Artist
+	}
+	want := map[string]string{"Song Title": "The Artist", "Untagged Name": ""}
+	if !maps.Equal(got, want) {
+		t.Fatalf("songs after import: got %v, want %v", got, want)
+	}
+}
+
+func TestDirRecordsDuration(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "long.mp3", bytes.Repeat(mp3Frames, 100))
+	writeFile(t, dir, "short.mp3", bytes.Repeat(mp3Frames, 50))
+
+	got := map[string]int64{}
+	for _, s := range importDir(t, dir) {
+		got[s.Title] = s.Duration.Milliseconds()
+	}
+	// Each frame holds 1152 samples at 44.1 kHz: 100 frames = 2.6122 s, 50 = 1.3061 s.
+	want := map[string]int64{"long": 2612, "short": 1306}
+	if !maps.Equal(got, want) {
+		t.Fatalf("durations in ms: got %v, want %v", got, want)
+	}
+}
+
+// importDir imports dir into a fresh store and returns the resulting catalog.
+func importDir(t *testing.T, dir string) []store.Song {
+	t.Helper()
+
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -28,19 +58,11 @@ func TestDirAddsEachMP3(t *testing.T) {
 	if err := importer.Dir(ctx, st, dir); err != nil {
 		t.Fatal(err)
 	}
-
 	songs, err := st.Songs(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]string{}
-	for _, s := range songs {
-		got[s.Title] = s.Artist
-	}
-	want := map[string]string{"Song Title": "The Artist", "Untagged Name": ""}
-	if !maps.Equal(got, want) {
-		t.Fatalf("songs after import: got %v, want %v", got, want)
-	}
+	return songs
 }
 
 // mp3Frames stands in for audio: a frame header (MPEG-1 Layer III, 128 kbit/s,

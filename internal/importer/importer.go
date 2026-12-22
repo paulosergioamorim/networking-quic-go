@@ -11,6 +11,7 @@ import (
 
 	"github.com/dhowden/tag"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -45,6 +46,12 @@ func importFile(ctx context.Context, st *store.Store, path string) error {
 
 	song, err := metadata(f, path)
 	if err != nil {
+		return err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if song.Duration, err = mp3.Duration(f); err != nil {
 		return err
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
