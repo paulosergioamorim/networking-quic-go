@@ -17,6 +17,9 @@ playlists privadas e as ouve no navegador. Reescrita do projeto
     Em desenvolvimento: `mkcert`.
 - **Cliente: web com htmx**, servido pelo próprio Go (`html/template` + `embed`,
   htmx embutido, sem CDN).
+  - Arrastar faixas da playlist: **SortableJS** (MIT), embutido como o htmx.
+- **Testes e2e:** `github.com/mxschmitt/playwright-go`, atrás da build tag `e2e`, para
+  o comportamento que só existe no navegador.
 - **Streaming: `<audio>` + Range requests.** `http.ServeContent` sobre um blob
   SQLite aberto como `io.ReadSeeker` trata `Range`, `206` e `If-Range`; seek sai de graça.
 - **SQLite sem cgo: `github.com/ncruces/go-sqlite3`.** Escolhido pelo blob I/O

@@ -196,5 +196,14 @@ go vet ./...
 go test ./...     # SQLite real em diretório temporário; HTTP/3 testado em loopback
 ```
 
+Os testes de navegador ficam fora dessa suíte. Na primeira vez, instale o Chromium do
+Playwright, sabendo que a instalação remove de `~/.cache/ms-playwright` as versões que
+nenhum projeto registrado usa:
+
+```sh
+go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chromium
+go test -tags e2e ./e2e
+```
+
 > O schema ainda não tem migrações. Se um `music.db` antigo der erro de coluna, apague-o
 > e importe as músicas de novo.
