@@ -14,8 +14,7 @@ import (
 // addPlayerRoutes registers what playing needs, whether the song was picked in
 // the catalog or in a playlist.
 func addPlayerRoutes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("GET /player/{id}", player(st))
-	mux.HandleFunc("GET /playlists/{id}/player/{position}", playlistPlayer(st))
+	mux.HandleFunc("GET /player", player(st))
 	mux.HandleFunc("GET /songs/{id}/audio", audio(st))
 }
 
@@ -25,14 +24,18 @@ type playerData struct {
 	Next string // path of the player to swap in when this song ends, if any
 }
 
+// player answers ?song={id} with that song, and ?playlist={id}&position={n}
+// with the track at that position, which asks for the following one when it
+// ends, unless it is the last.
 func player(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
-		if !ok {
-			notFound(w)
-			return
+		var data playerData
+		var err error
+		if r.URL.Query().Has("playlist") {
+			data, err = playlistTrack(r, st)
+		} else {
+			data, err = catalogSong(r, st)
 		}
-		song, err := st.Song(r.Context(), id)
 		if errors.Is(err, store.ErrNotFound) {
 			notFound(w)
 			return
@@ -41,35 +44,40 @@ func player(st *store.Store) http.HandlerFunc {
 			serverError(w, "player", err)
 			return
 		}
-		render(w, "player.html", playerData{Song: song})
+		render(w, "player.html", data)
 	}
 }
 
-// playlistPlayer is the player of the track at {position}, which asks for the
-// following position when the track ends, unless it is the last.
-func playlistPlayer(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
-		position, err := strconv.Atoi(r.PathValue("position"))
-		if !ok || err != nil {
-			notFound(w)
-			return
-		}
-		songs, err := st.PlaylistSongs(r.Context(), sessionUserID(r), id)
-		if errors.Is(err, store.ErrNotFound) || (err == nil && (position < 0 || position >= len(songs))) {
-			notFound(w)
-			return
-		}
-		if err != nil {
-			serverError(w, "playlist player", err)
-			return
-		}
-		var next string
-		if position+1 < len(songs) {
-			next = fmt.Sprintf("/playlists/%d/player/%d", id, position+1)
-		}
-		render(w, "player.html", playerData{Song: songs[position], Next: next})
+// catalogSong is the song the query names. A malformed id is not found.
+func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
+	id, err := strconv.ParseInt(r.URL.Query().Get("song"), 10, 64)
+	if err != nil {
+		return playerData{}, store.ErrNotFound
 	}
+	song, err := st.Song(r.Context(), id)
+	return playerData{Song: song}, err
+}
+
+// playlistTrack is the track the query names, in a playlist of the user. A
+// malformed query is not found.
+func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
+	id, idErr := strconv.ParseInt(r.URL.Query().Get("playlist"), 10, 64)
+	position, positionErr := strconv.Atoi(r.URL.Query().Get("position"))
+	if idErr != nil || positionErr != nil {
+		return playerData{}, store.ErrNotFound
+	}
+	songs, err := st.PlaylistSongs(r.Context(), sessionUserID(r), id)
+	if err != nil {
+		return playerData{}, err
+	}
+	if position < 0 || position >= len(songs) {
+		return playerData{}, store.ErrNotFound
+	}
+	data := playerData{Song: songs[position]}
+	if position+1 < len(songs) {
+		data.Next = fmt.Sprintf("/player?playlist=%d&position=%d", id, position+1)
+	}
+	return data, nil
 }
 
 func audio(st *store.Store) http.HandlerFunc {

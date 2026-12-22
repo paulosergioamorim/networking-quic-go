@@ -170,7 +170,7 @@ o gráfico de congestionamento e a multiplexação dos streams.
 ### 4. Cliente web
 
 - **Catálogo:** <https://localhost:8443/>
-- **Tocar:** o botão ▶ de cada música pede `/player/{id}` e o htmx troca o `<audio>` do
+- **Tocar:** o botão ▶ de cada música pede `/player?song={id}` e o htmx troca o `<audio>` do
   rodapé, que fica fora da região trocada pela navegação. O áudio vem de
   `/songs/{id}/audio`, com seek por requisições `Range`.
 

@@ -30,7 +30,7 @@
 							<td class="col-num">
 								<div class="num-cell">
 									<span class="drag-handle" title="Arraste para reordenar" aria-hidden="true">⠿</span>
-									<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/playlists/{{$.ID}}/player/{{$i}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+									<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player?playlist={{$.ID}}&amp;position={{$i}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
 										<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
 									</button>
 								</div>

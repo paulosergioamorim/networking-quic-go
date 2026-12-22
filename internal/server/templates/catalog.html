@@ -24,7 +24,7 @@
 					{{range $i, $s := .Songs}}
 						<tr>
 							<td class="col-num">
-								<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player/{{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+								<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player?song={{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
 									<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
 								</button>
 							</td>

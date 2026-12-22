@@ -102,7 +102,7 @@ func TestRegisterLoginListsCatalogOverHTTP3(t *testing.T) {
 	resp, err = client.PostForm(base+"/login", credentials)
 	expect(resp, err, http.StatusSeeOther, "/", "")
 	resp, err = client.Get(base + "/")
-	expect(resp, err, http.StatusOK, "", `hx-get="/player/`)
+	expect(resp, err, http.StatusOK, "", `hx-get="/player?song=`)
 }
 
 func TestTCPAdvertisesHTTP3(t *testing.T) {
@@ -241,7 +241,7 @@ func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
 	if audio < 0 || mainStart < 0 || mainEnd < 0 || (mainStart < audio && audio < mainEnd) {
 		t.Fatalf("GET /: want <audio id=\"player\"> outside <main>; got audio at %d, main at %d-%d", audio, mainStart, mainEnd)
 	}
-	play := fmt.Sprintf(`hx-get="/player/%d" hx-target="#player" hx-swap="outerHTML"`, id)
+	play := fmt.Sprintf(`hx-get="/player?song=%d" hx-target="#player" hx-swap="outerHTML"`, id)
 	if !strings.Contains(body, play) {
 		t.Fatalf("GET /: no control with %s", play)
 	}
@@ -257,10 +257,11 @@ func TestPlayerFragment(t *testing.T) {
 		wantCode int
 		wantBody string
 	}{
-		{"known song", fmt.Sprintf("/player/%d", id), http.StatusOK,
+		{"known song", fmt.Sprintf("/player?song=%d", id), http.StatusOK,
 			fmt.Sprintf(`<audio id="player" src="/songs/%d/audio" autoplay></audio>`, id)},
-		{"unknown song", fmt.Sprintf("/player/%d", id+1), http.StatusNotFound, ""},
-		{"non-numeric id", "/player/abc", http.StatusNotFound, ""},
+		{"unknown song", fmt.Sprintf("/player?song=%d", id+1), http.StatusNotFound, ""},
+		{"non-numeric id", "/player?song=abc", http.StatusNotFound, ""},
+		{"nothing to play", "/player", http.StatusNotFound, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -295,13 +296,13 @@ func TestPlayerShowsNowPlaying(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player/%d", id), nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player?song=%d", id), nil))
 	body := rec.Body.String()
 	// htmx swaps an element marked hx-swap-oob into the element of the same id,
 	// outside the request's target.
 	for _, want := range []string{`<div id="now-playing" hx-swap-oob="true"`, "Clube da Esquina", "Milton Nascimento"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("GET /player/%d body lacks %q:\n%s", id, want, body)
+			t.Errorf("GET /player?song=%d body lacks %q:\n%s", id, want, body)
 		}
 	}
 }
@@ -310,7 +311,7 @@ func TestNotFoundPage(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	h := withSession(t, server.New(st))
 
-	for _, path := range []string{"/no-such-page", fmt.Sprintf("/player/%d", id+1)} {
+	for _, path := range []string{"/no-such-page", fmt.Sprintf("/player?song=%d", id+1)} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		body := rec.Body.String()

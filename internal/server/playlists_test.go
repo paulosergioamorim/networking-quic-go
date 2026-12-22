@@ -488,10 +488,12 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	player := fmt.Sprintf("/playlists/%d/player/", playlist)
+	// "&" is written as "&amp;" in the HTML the server sends.
+	player := fmt.Sprintf("/player?playlist=%d&position=", playlist)
+	attr := strings.ReplaceAll(player, "&", "&amp;")
 
 	page := get(ana, fmt.Sprintf("/playlists/%d", playlist)).Body.String()
-	if !strings.Contains(page, `hx-get="`+player+`0"`) || !strings.Contains(page, `hx-get="`+player+`2"`) {
+	if !strings.Contains(page, `hx-get="`+attr+`0"`) || !strings.Contains(page, `hx-get="`+attr+`2"`) {
 		t.Errorf("playlist page cannot start at each track: %q", page)
 	}
 
@@ -499,7 +501,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	body := second.Body.String()
 	if second.Code != http.StatusOK ||
 		!strings.Contains(body, fmt.Sprintf(`src="/songs/%d/audio"`, songs[0])) ||
-		!strings.Contains(body, `hx-get="`+player+`2"`) || !strings.Contains(body, `hx-trigger="ended"`) {
+		!strings.Contains(body, `hx-get="`+attr+`2"`) || !strings.Contains(body, `hx-trigger="ended"`) {
 		t.Errorf("GET %s1: got %d %q, want song %d and the next one on ended", player, second.Code, body, songs[0])
 	}
 
@@ -514,7 +516,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 		"past the end":             get(ana, player+"3"),
 		"negative position":        get(ana, player+"-1"),
 		"position not a number":    get(ana, player+"abc"),
-		"playlist id not a number": get(ana, "/playlists/abc/player/0"),
+		"playlist id not a number": get(ana, "/player?playlist=abc&position=0"),
 	} {
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("%s: got %d, want 404", name, rec.Code)
