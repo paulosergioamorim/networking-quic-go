@@ -11,16 +11,29 @@ import (
 // of 1152 samples.
 var mpeg1Header = []byte{0xFF, 0xFB, 0x90, 0x64}
 
-func TestDurationCBR(t *testing.T) {
-	data := frames(100, mpeg1Header, 417)
+// ID3v2.3 header declaring a 300-byte tag body: 300 = 2<<7 + 44, syncsafe 0x02 0x2C.
+var id3v2Tag = append([]byte{'I', 'D', '3', 3, 0, 0, 0, 0, 0x02, 0x2C}, make([]byte, 300)...)
 
-	got, err := mp3.Duration(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
+func TestDuration(t *testing.T) {
+	tests := []struct {
+		name   string
+		data   []byte
+		wantMs int64
+	}{
+		// 100 frames * 1152 samples / 44100 Hz = 2.6122 s
+		{"constant bitrate", frames(100, mpeg1Header, 417), 2612},
+		{"leading ID3v2 tag", concat(id3v2Tag, frames(100, mpeg1Header, 417)), 2612},
 	}
-	// 100 frames * 1152 samples / 44100 Hz = 2.6122 s
-	if got.Milliseconds() != 2612 {
-		t.Fatalf("got %v, want 2.612s", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := mp3.Duration(bytes.NewReader(tt.data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Milliseconds() != tt.wantMs {
+				t.Fatalf("got %v, want %dms", got, tt.wantMs)
+			}
+		})
 	}
 }
 
@@ -29,4 +42,8 @@ func frames(n int, header []byte, size int) []byte {
 	frame := make([]byte, size)
 	copy(frame, header)
 	return bytes.Repeat(frame, n)
+}
+
+func concat(parts ...[]byte) []byte {
+	return bytes.Join(parts, nil)
 }
