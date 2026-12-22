@@ -105,3 +105,19 @@ func (s *Store) PlaylistSongs(ctx context.Context, userID, playlistID int64) ([]
 	}
 	return songs, nil
 }
+
+// DeletePlaylist removes playlist id of userID and its tracks, or returns ErrNotFound.
+func (s *Store) DeletePlaylist(ctx context.Context, userID, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM playlists WHERE id = ? AND user_id = ?`, id, userID)
+	if err != nil {
+		return fmt.Errorf("delete playlist %d: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("delete playlist %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("delete playlist %d: %w", id, ErrNotFound)
+	}
+	return nil
+}

@@ -136,3 +136,43 @@ func TestAddToPlaylistAppends(t *testing.T) {
 		t.Errorf("PlaylistSongs of another user: got err %v, want ErrNotFound", err)
 	}
 }
+
+func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, ana, "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	song, _, err := st.AddSong(ctx, store.Song{Title: "first", Mime: "audio/mpeg"}, strings.NewReader("first"), 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddToPlaylist(ctx, ana, playlist, song); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.DeletePlaylist(ctx, bia, playlist); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeletePlaylist by another user: got err %v, want ErrNotFound", err)
+	}
+	if err := st.DeletePlaylist(ctx, ana, playlist); err != nil {
+		t.Fatalf("DeletePlaylist by the owner: %v", err)
+	}
+	if _, err := st.PlaylistSongs(ctx, ana, playlist); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("PlaylistSongs of a deleted playlist: got err %v, want ErrNotFound", err)
+	}
+
+	// SQLite hands the freed id to the next playlist, which would inherit any track left behind.
+	next, err := st.CreatePlaylist(ctx, ana, "jazz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	songs, err := st.PlaylistSongs(ctx, ana, next)
+	if err != nil || len(songs) != 0 {
+		t.Errorf("PlaylistSongs of a new playlist: got %+v, err %v; want none", songs, err)
+	}
+}

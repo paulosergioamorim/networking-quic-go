@@ -70,7 +70,7 @@ semáforo), sessões no `store`.
 
 - [x] Criar e listar: cada usuário vê só as próprias playlists
 - [x] Renomear só as próprias playlists
-- [ ] Apagar a playlist apaga suas faixas
+- [x] Apagar a playlist apaga suas faixas
 - [ ] Playlist de outro usuário → `404` (não vaza que existe)
 - [x] Adicionar música vai para o fim (só na própria playlist)
 - [ ] Remover música fecha o buraco nas posições

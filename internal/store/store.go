@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS playlists (
 	created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE TABLE IF NOT EXISTS playlist_songs (
-	playlist_id INTEGER NOT NULL REFERENCES playlists(id),
+	playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
 	position    INTEGER NOT NULL, -- 0-based
 	song_id     INTEGER NOT NULL REFERENCES songs(id),
 	PRIMARY KEY (playlist_id, position)
