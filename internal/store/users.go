@@ -67,3 +67,11 @@ func (s *Store) SessionUser(ctx context.Context, token string) (int64, error) {
 	}
 	return id, nil
 }
+
+// DeleteSession ends the session token belongs to, if any.
+func (s *Store) DeleteSession(ctx context.Context, token string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token = ?`, token); err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}

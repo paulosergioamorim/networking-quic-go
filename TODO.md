@@ -50,7 +50,7 @@ semáforo), sessões no `store`.
 ### store
 
 - [x] `CreateUser` com username duplicado → `ErrUsernameTaken`
-- [ ] Sessão: criar, achar o usuário pelo token, expirada → `ErrNotFound`, apagar no logout
+- [x] Sessão: criar, achar o usuário pelo token, expirada → `ErrNotFound`, apagar no logout
 - [ ] `SetAdmin(username, bool)`; usuário inexistente → `ErrNotFound`
 
 ### HTTP

@@ -52,3 +52,27 @@ func TestExpiredSessionNotFound(t *testing.T) {
 		t.Fatalf("SessionUser of an expired session: got err %v, want ErrNotFound", err)
 	}
 }
+
+func TestDeletedSessionNotFound(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+
+	gone, err := st.CreateSession(ctx, userID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := st.CreateSession(ctx, userID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteSession(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := st.SessionUser(ctx, gone); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SessionUser of a deleted session: got err %v, want ErrNotFound", err)
+	}
+	if _, err := st.SessionUser(ctx, kept); err != nil {
+		t.Fatalf("SessionUser of the user's other session: %v", err)
+	}
+}
