@@ -2,8 +2,12 @@
 // page is showing.
 for (const moved of ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:historyRestore"]) {
 	document.addEventListener(moved, () => {
-		const section = location.pathname.startsWith("/playlists") ? "/playlists" : "/";
-		for (const link of document.querySelectorAll(".nav a")) {
+		const links = [...document.querySelectorAll(".nav a")];
+		// A page under a section, like /playlists/3, belongs to it.
+		const section = links
+			.map((link) => link.getAttribute("href"))
+			.find((href) => href !== "/" && `${location.pathname}/`.startsWith(`${href}/`)) ?? "/";
+		for (const link of links) {
 			if (link.getAttribute("href") === section) {
 				link.setAttribute("aria-current", "page");
 			} else {
