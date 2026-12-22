@@ -99,6 +99,26 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	}
 }
 
+func addLogoutRoute(mux *http.ServeMux, st *store.Store) {
+	mux.HandleFunc("POST /logout", logout(st))
+}
+
+func logout(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// requireSession has already found the cookie.
+		c, err := r.Cookie(sessionCookie)
+		if err == nil {
+			err = st.DeleteSession(r.Context(), c.Value)
+		}
+		if err != nil {
+			serverError(w, "logout", err)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	}
+}
+
 // rehash upgrades a hash weaker than the current parameters, while the password
 // is at hand. A failure only logs: the credentials were right, and the next
 // login tries again.

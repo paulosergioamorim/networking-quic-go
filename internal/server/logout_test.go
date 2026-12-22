@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -18,5 +19,30 @@ func TestSessionCookieAttributes(t *testing.T) {
 		if c := cookies[0]; !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
 			t.Errorf("%s: got cookie %q, want HttpOnly, Secure and SameSite=Lax", name, c)
 		}
+	}
+}
+
+func TestLogoutEndsSession(t *testing.T) {
+	h := newSite(t)
+	session := register(h, "ana", "correct horse battery").Result().Cookies()[0]
+	do := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(session)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := do(http.MethodPost, "/logout")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("POST /logout: got %d Location %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+	cleared := rec.Result().Cookies()
+	if len(cleared) != 1 || cleared[0].Name != session.Name || cleared[0].MaxAge >= 0 {
+		t.Fatalf("POST /logout: got cookies %v, want %q expired", cleared, session.Name)
+	}
+	// The token must be dead on the server too, not only forgotten by the browser.
+	if rec := do(http.MethodGet, "/"); rec.Code != http.StatusSeeOther {
+		t.Fatalf("GET / with the old cookie: got %d, want 303", rec.Code)
 	}
 }
