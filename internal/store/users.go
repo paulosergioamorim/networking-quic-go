@@ -100,3 +100,11 @@ func (s *Store) IsAdmin(ctx context.Context, userID int64) (bool, error) {
 	}
 	return admin, nil
 }
+
+// SetPasswordHash replaces the stored password hash of the user with userID.
+func (s *Store) SetPasswordHash(ctx context.Context, userID int64, hash string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
+		return fmt.Errorf("set password hash of user %d: %w", userID, err)
+	}
+	return nil
+}

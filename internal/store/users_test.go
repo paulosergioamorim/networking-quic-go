@@ -25,3 +25,16 @@ func TestCreateUserTakenUsername(t *testing.T) {
 		t.Fatalf("CreateUser with a taken username: got err %v, want ErrUsernameTaken", err)
 	}
 }
+
+func TestSetPasswordHash(t *testing.T) {
+	st, id := storeWithUser(t)
+	ctx := context.Background()
+
+	if err := st.SetPasswordHash(ctx, id, "new hash"); err != nil {
+		t.Fatal(err)
+	}
+	_, got, err := st.PasswordHash(ctx, "ana")
+	if err != nil || got != "new hash" {
+		t.Fatalf("PasswordHash: got %q, err %v; want %q", got, err, "new hash")
+	}
+}
