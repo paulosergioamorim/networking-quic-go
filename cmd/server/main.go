@@ -60,6 +60,7 @@ func runServe(args []string) error {
 	dbPath := fs.String("db", "music.db", "SQLite database file")
 	certFile := fs.String("cert", "cert.pem", "TLS certificate (browsers refuse self-signed ones over QUIC; use mkcert)")
 	keyFile := fs.String("key", "key.pem", "TLS private key")
+	keyLog := fs.String("keylog", "", "append TLS secrets to this file, for Wireshark (development only: it decrypts all traffic)")
 	fs.Parse(args)
 
 	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
@@ -85,6 +86,17 @@ func runServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	tlsConf := &tls.Config{Certificates: []tls.Certificate{cert}}
+	if *keyLog != "" {
+		f, err := os.OpenFile(*keyLog, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+		if err != nil {
+			return fmt.Errorf("open key log: %w", err)
+		}
+		defer f.Close()
+		tlsConf.KeyLogWriter = f
+		slog.Warn("writing TLS secrets: anyone with this file can decrypt the traffic", "keylog", *keyLog)
+	}
+
 	slog.Info("listening", "addr", *addr, "db", *dbPath)
-	return server.Serve(ctx, tcp, udp, &tls.Config{Certificates: []tls.Certificate{cert}}, server.New(st))
+	return server.Serve(ctx, tcp, udp, tlsConf, server.New(st))
 }

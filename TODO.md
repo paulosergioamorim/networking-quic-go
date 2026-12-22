@@ -23,7 +23,7 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] `GET /` lista as músicas do catálogo (título, artista, duração)
 - [x] Clicar numa música toca no `<audio>`, que fica fora da região trocada pelo htmx
 - [x] htmx servido embutido pelo binário (`embed`), sem CDN
-- [ ] Flag `-keylog <arquivo>` grava os segredos TLS (`tls.Config.KeyLogWriter`)
+- [x] Flag `-keylog <arquivo>` grava os segredos TLS (`tls.Config.KeyLogWriter`)
 - [ ] Com `QLOGDIR` definido, cada conexão QUIC gera um arquivo qlog
 
 ## Próximas fases

@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -219,6 +220,58 @@ func TestPlayerFragment(t *testing.T) {
 	}
 }
 
+func TestServeWritesTLSKeyLog(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	var keyLog syncBuffer
+	tcpAddr, udpAddr, pool := serveTLS(t, server.New(st), &tls.Config{KeyLogWriter: &keyLog})
+
+	h3 := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
+	t.Cleanup(func() { h3.Close() })
+	h2 := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}
+	t.Cleanup(h2.CloseIdleConnections)
+	for _, req := range []struct {
+		rt   http.RoundTripper
+		addr string
+	}{{h3, udpAddr}, {h2, tcpAddr}} {
+		client := &http.Client{Transport: req.rt, Timeout: 5 * time.Second}
+		resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", req.addr, id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+
+	// NSS key log format: "<label> <client_random hex> <secret hex>", one
+	// CLIENT_HANDSHAKE_TRAFFIC_SECRET line per TLS 1.3 connection.
+	conns := map[string]bool{}
+	for _, line := range strings.Split(keyLog.String(), "\n") {
+		if f := strings.Fields(line); len(f) == 3 && f[0] == "CLIENT_HANDSHAKE_TRAFFIC_SECRET" {
+			conns[f[1]] = true
+		}
+	}
+	if len(conns) != 2 {
+		t.Fatalf("key log holds secrets for %d connections, want 2 (QUIC and TCP):\n%s", len(conns), keyLog.String())
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe for the server's concurrent handshakes.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // storeWithSong opens a fresh store holding a single song with the given audio.
 func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	t.Helper()
@@ -242,8 +295,15 @@ func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 // their addresses and a pool trusting the freshly generated certificate.
 func serve(t *testing.T, h http.Handler) (tcpAddr, udpAddr string, pool *x509.CertPool) {
 	t.Helper()
+	return serveTLS(t, h, &tls.Config{})
+}
+
+// serveTLS is serve with a base TLS configuration, to which it adds the certificate.
+func serveTLS(t *testing.T, h http.Handler, conf *tls.Config) (tcpAddr, udpAddr string, pool *x509.CertPool) {
+	t.Helper()
 
 	cert, pool := selfSignedCert(t)
+	conf.Certificates = []tls.Certificate{cert}
 	tcp, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +315,7 @@ func serve(t *testing.T, h http.Handler) (tcpAddr, udpAddr string, pool *x509.Ce
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- server.Serve(ctx, tcp, udp, &tls.Config{Certificates: []tls.Certificate{cert}}, h)
+		done <- server.Serve(ctx, tcp, udp, conf, h)
 	}()
 	t.Cleanup(func() {
 		cancel()
