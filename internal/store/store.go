@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS playlists (
 	name       TEXT NOT NULL,
 	created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
+CREATE TABLE IF NOT EXISTS playlist_songs (
+	playlist_id INTEGER NOT NULL REFERENCES playlists(id),
+	position    INTEGER NOT NULL, -- 0-based
+	song_id     INTEGER NOT NULL REFERENCES songs(id),
+	PRIMARY KEY (playlist_id, position)
+);
 `
 
 var (

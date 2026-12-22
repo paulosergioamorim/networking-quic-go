@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -74,5 +75,64 @@ func TestRenamePlaylistOnlyByItsOwner(t *testing.T) {
 		if want := []store.Playlist{{ID: id, Name: tt.wantName}}; !slices.Equal(got, want) {
 			t.Errorf("%s: got %+v, want %+v", tt.name, got, want)
 		}
+	}
+}
+
+func TestAddToPlaylistAppends(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, ana, "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addSong := func(title string) int64 {
+		t.Helper()
+		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	first, second := addSong("first"), addSong("second")
+
+	// The second song goes in first, so catalog order cannot pass for playlist order.
+	for _, songID := range []int64{second, first, second} {
+		if err := st.AddToPlaylist(ctx, ana, playlist, songID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rejected := []struct {
+		name             string
+		userID           int64
+		playlist, songID int64
+	}{
+		{"another user", bia, playlist, first},
+		{"unknown playlist", ana, playlist + 1, first},
+		{"unknown song", ana, playlist, second + 1},
+	}
+	for _, tt := range rejected {
+		err := st.AddToPlaylist(ctx, tt.userID, tt.playlist, tt.songID)
+		if !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: got err %v, want ErrNotFound", tt.name, err)
+		}
+	}
+
+	songs, err := st.PlaylistSongs(ctx, ana, playlist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, song := range songs {
+		got = append(got, song.Title)
+	}
+	if want := []string{"second", "first", "second"}; !slices.Equal(got, want) {
+		t.Errorf("PlaylistSongs: got %v, want %v", got, want)
+	}
+	if _, err := st.PlaylistSongs(ctx, bia, playlist); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("PlaylistSongs of another user: got err %v, want ErrNotFound", err)
 	}
 }

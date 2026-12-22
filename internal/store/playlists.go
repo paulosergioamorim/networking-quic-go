@@ -60,3 +60,48 @@ func (s *Store) RenamePlaylist(ctx context.Context, userID, id int64, name strin
 	}
 	return nil
 }
+
+// AddToPlaylist appends song songID to playlist playlistID of userID. It returns
+// ErrNotFound if the song does not exist or the playlist is not the user's.
+func (s *Store) AddToPlaylist(ctx context.Context, userID, playlistID, songID int64) error {
+	// One statement, so two concurrent appends cannot take the same position.
+	res, err := s.db.ExecContext(ctx, `
+		INSERT INTO playlist_songs (playlist_id, position, song_id)
+		SELECT p.id, (SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_songs WHERE playlist_id = p.id), s.id
+		FROM playlists p, songs s
+		WHERE p.id = ? AND p.user_id = ? AND s.id = ?`, playlistID, userID, songID)
+	if err != nil {
+		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, ErrNotFound)
+	}
+	return nil
+}
+
+// PlaylistSongs lists the songs of playlist playlistID of userID in playing
+// order, or returns ErrNotFound.
+func (s *Store) PlaylistSongs(ctx context.Context, userID, playlistID int64) ([]Song, error) {
+	// An empty playlist and someone else's both yield no rows below.
+	var found bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM playlists WHERE id = ? AND user_id = ?)`,
+		playlistID, userID).Scan(&found)
+	if err != nil {
+		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, err)
+	}
+	if !found {
+		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, ErrNotFound)
+	}
+	songs, err := s.querySongs(ctx, `
+		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime
+		FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
+		WHERE ps.playlist_id = ? ORDER BY ps.position`, playlistID)
+	if err != nil {
+		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, err)
+	}
+	return songs, nil
+}

@@ -126,9 +126,18 @@ func (s *Store) Song(ctx context.Context, id int64) (Song, error) {
 
 // Songs lists the catalog in insertion order.
 func (s *Store) Songs(ctx context.Context) ([]Song, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, artist, duration_ms, mime FROM songs ORDER BY id`)
+	songs, err := s.querySongs(ctx, `SELECT id, title, artist, duration_ms, mime FROM songs ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list songs: %w", err)
+	}
+	return songs, nil
+}
+
+// querySongs runs a query selecting id, title, artist, duration_ms and mime.
+func (s *Store) querySongs(ctx context.Context, query string, args ...any) ([]Song, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
 	}
 	defer rows.Close()
 	var songs []Song
@@ -136,13 +145,10 @@ func (s *Store) Songs(ctx context.Context) ([]Song, error) {
 		var song Song
 		var durationMs int64
 		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &durationMs, &song.Mime); err != nil {
-			return nil, fmt.Errorf("list songs: %w", err)
+			return nil, err
 		}
 		song.Duration = time.Duration(durationMs) * time.Millisecond
 		songs = append(songs, song)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list songs: %w", err)
-	}
-	return songs, nil
+	return songs, rows.Err()
 }
