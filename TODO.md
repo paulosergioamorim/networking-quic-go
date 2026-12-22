@@ -102,7 +102,31 @@ semáforo), sessões no `store`.
 - [x] Player próprio: tocar/pausar, posição e volume, que se mantém de uma faixa para outra
 - [x] Sessão expirada numa requisição do htmx leva à tela de login (`HX-Redirect`)
 
+## v0.3 — métricas
+
+### Tracer bullet
+
+- [ ] `GET /stats` sobre HTTP/3 mostra o RTT da própria conexão (`ConnContext` → `ConnectionStats()`)
+
+### /stats
+
+- [ ] Por TCP, a página avisa que a conexão caiu no fallback
+- [ ] Mostra RTT mínimo, suavizado, último e desvio; bytes e pacotes enviados, recebidos e perdidos
+- [ ] O painel se atualiza sozinho (`hx-trigger="every 2s"`)
+- [ ] Link para `/stats` na barra lateral
+
+### /admin/stats
+
+- [ ] Lista as conexões ativas de todos os usuários; não-admin → `404`
+- [ ] Conexão encerrada sai da lista
+
+### conn_samples
+
+- [ ] `store` grava uma amostra e a devolve no histórico
+- [ ] Amostras além da retenção são apagadas
+- [ ] `-metrics-interval` amostra as conexões ativas; desligado por padrão
+- [ ] `/admin/stats` mostra o histórico
+
 ## Próximas fases
 
-As listas da v0.3 (upload) e v0.4 (métricas) são escritas ao começar cada fase,
-a partir do `SCOPE.md`.
+A lista da v0.4 (upload) é escrita ao começar a fase, a partir do `SCOPE.md`.

@@ -102,8 +102,8 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 |---|---|
 | **v0.1 — tocar** | Servidor HTTP/3 + fallback TCP; `server import <dir>`; página do catálogo; `GET /songs/{id}/audio` via `ServeContent`; flags `-keylog` e suporte a `QLOGDIR` |
 | **v0.2 — contas e playlists** | Cadastro e login (argon2id), sessões, `server admin grant/revoke`, CRUD de playlists privadas, reordenação, reprodução em sequência |
-| **v0.3 — upload** | Upload pela web, validação, deduplicação, cota por usuário |
-| **v0.4 — métricas** | `/stats`, `/admin/stats`, `conn_samples` com retenção |
+| **v0.3 — métricas** | `/stats`, `/admin/stats`, `conn_samples` com retenção |
+| **v0.4 — upload** | Upload pela web, validação, deduplicação, cota por usuário |
 
 ## Fora do escopo
 
