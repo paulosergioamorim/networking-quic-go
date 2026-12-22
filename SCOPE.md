@@ -58,6 +58,7 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - `users.is_admin`, alterado somente pela linha de comando:
   `server admin grant|revoke <username>`. Não há promoção pela web.
 - `/admin/*` protegido por middleware; não-admin recebe `404`.
+- `PATCH /admin/songs/{id}` corrige título e artista; só os campos enviados mudam.
 
 ### Catálogo e upload
 - Qualquer usuário logado envia músicas; o catálogo é global.

@@ -85,6 +85,10 @@ semáforo), sessões no `store`.
 - [x] Reordenar (mover da posição i para j) mantém as posições contíguas
 - [x] `DeleteSong` tira a música do catálogo e das playlists, sem deixar buracos
 
+### Admin
+
+- [x] `PATCH /admin/songs/{id}`: só o admin altera título e artista
+
 ### Reprodução em sequência
 
 - [ ] Tocar a playlist a partir da faixa k: o player traz a próxima faixa no `hx-get` do `ended`

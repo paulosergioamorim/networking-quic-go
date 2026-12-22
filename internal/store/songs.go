@@ -153,6 +153,24 @@ func (s *Store) querySongs(ctx context.Context, query string, args ...any) ([]So
 	return songs, rows.Err()
 }
 
+// UpdateSong sets the title and artist of song id, keeping the one given as nil,
+// or returns ErrNotFound.
+func (s *Store) UpdateSong(ctx context.Context, id int64, title, artist *string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE songs SET title = COALESCE(?, title), artist = COALESCE(?, artist) WHERE id = ?`,
+		title, artist, id)
+	if err != nil {
+		return fmt.Errorf("update song %d: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update song %d: %w", id, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("update song %d: %w", id, ErrNotFound)
+	}
+	return nil
+}
+
 // DeleteSong removes song id from the catalog and from every playlist, or
 // returns ErrNotFound.
 func (s *Store) DeleteSong(ctx context.Context, id int64) error {
