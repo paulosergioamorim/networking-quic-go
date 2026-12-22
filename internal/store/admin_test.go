@@ -2,7 +2,10 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestSetAdminGrantsAndRevokes(t *testing.T) {
@@ -23,5 +26,14 @@ func TestSetAdminGrantsAndRevokes(t *testing.T) {
 			t.Fatal(err)
 		}
 		check(admin)
+	}
+}
+
+func TestSetAdminUnknownUser(t *testing.T) {
+	st, _ := storeWithUser(t)
+
+	err := st.SetAdmin(context.Background(), "bia", true)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SetAdmin of an unknown user: got err %v, want ErrNotFound", err)
 	}
 }
