@@ -49,3 +49,21 @@ func TestRateLimitPerIP(t *testing.T) {
 		t.Fatalf("another IP: got %d, want 401", rec.Code)
 	}
 }
+
+func TestRateLimitPerUsername(t *testing.T) {
+	h := newCheapSite(t)
+
+	// Each attempt from its own IP, so only the username can be the limit.
+	for i := range 5 {
+		addr := fmt.Sprintf("192.0.2.%d:1000", i+1)
+		if rec := postFrom(h, addr, "/login", "ana"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: got %d, want 401", i+1, rec.Code)
+		}
+	}
+	for _, path := range []string{"/login", "/register"} {
+		wantFormError(t, postFrom(h, "198.51.100.1:1000", path, "ana"), http.StatusTooManyRequests, tooMany)
+	}
+	if rec := postFrom(h, "198.51.100.1:1000", "/login", "bia"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("another username: got %d, want 401", rec.Code)
+	}
+}

@@ -8,22 +8,31 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 )
 
-const attemptsPerIP = 10 // a minute, over /login and /register together
+// Attempts a minute, over /login and /register together.
+const (
+	attemptsPerIP       = 10
+	attemptsPerUsername = 5
+)
 
 // attemptLimiter bounds the password attempts a client can make.
 type attemptLimiter struct {
-	ip *auth.Limiter
+	ip, username *auth.Limiter
 }
 
 func newAttemptLimiter() *attemptLimiter {
-	return &attemptLimiter{ip: auth.NewLimiter(attemptsPerIP, time.Minute)}
+	return &attemptLimiter{
+		ip:       auth.NewLimiter(attemptsPerIP, time.Minute),
+		username: auth.NewLimiter(attemptsPerUsername, time.Minute),
+	}
 }
 
 // limit passes to h the requests within the limit, and answers the rest with
 // the denied page.
 func (l *attemptLimiter) limit(h http.HandlerFunc, denied loginPage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !l.ip.Allow(clientIP(r), time.Now()) {
+		now := time.Now()
+		// IP first: a client already over its limit must not use up the username's.
+		if !l.ip.Allow(clientIP(r), now) || !l.username.Allow(r.PostFormValue("username"), now) {
 			renderStatus(w, http.StatusTooManyRequests, "login.html", denied)
 			return
 		}
