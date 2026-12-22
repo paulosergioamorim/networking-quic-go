@@ -35,6 +35,9 @@ func Duration(r io.Reader) (time.Duration, error) {
 		} else if err != nil {
 			return 0, fmt.Errorf("read frame header: %w", err)
 		}
+		if string(h[:3]) == "TAG" { // ID3v1 tag: the last 128 bytes, after the audio
+			break
+		}
 		f, err := parseHeader(h)
 		if err != nil {
 			return 0, err
