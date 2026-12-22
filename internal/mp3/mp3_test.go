@@ -27,6 +27,9 @@ func TestDuration(t *testing.T) {
 		// Padding bit set (0x92 = 0x90 | 0x02): each frame is one byte longer.
 		// ID3v1: the last 128 bytes, starting with "TAG".
 		{"trailing ID3v1 tag", concat(frames(100, mpeg1Header, 417), []byte("TAG"), make([]byte, 125)), 2612},
+		// A cut-off end counts only the complete frames.
+		{"truncated last frame", concat(frames(100, mpeg1Header, 417), frames(1, mpeg1Header, 200)), 2612},
+		{"truncated last header", concat(frames(100, mpeg1Header, 417), mpeg1Header[:2]), 2612},
 		{"padded frames", frames(100, []byte{0xFF, 0xFB, 0x92, 0x64}, 418), 2612},
 		// MPEG-2 Layer III, 64 kbit/s, 22.05 kHz: 208-byte frames of 576 samples;
 		// 50 * 576 / 22050 Hz = 1.3061 s

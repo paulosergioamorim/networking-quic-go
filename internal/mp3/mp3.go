@@ -30,7 +30,9 @@ func Duration(r io.Reader) (time.Duration, error) {
 	var rate int
 	for {
 		var h [4]byte
-		if _, err := io.ReadFull(br, h[:]); err == io.EOF {
+		// A file cut off mid-frame still plays up to the cut, so a short
+		// header or frame at the end ends the walk instead of failing it.
+		if _, err := io.ReadFull(br, h[:]); err == io.EOF || err == io.ErrUnexpectedEOF {
 			break
 		} else if err != nil {
 			return 0, fmt.Errorf("read frame header: %w", err)
@@ -42,7 +44,9 @@ func Duration(r io.Reader) (time.Duration, error) {
 		if err != nil {
 			return 0, err
 		}
-		if _, err := br.Discard(f.size - len(h)); err != nil {
+		if _, err := br.Discard(f.size - len(h)); err == io.EOF {
+			break
+		} else if err != nil {
 			return 0, fmt.Errorf("skip frame: %w", err)
 		}
 		samples += int64(f.samples)

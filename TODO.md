@@ -16,7 +16,7 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] `mp3.Duration`: CBR MPEG-1, tag ID3v2 no início, padding, MPEG-2 e 2.5
 - [x] `mp3.Duration`: entrada que não é MP3 → `mp3.ErrNotMP3`
 - [x] `mp3.Duration`: tag ID3v1 no fim do arquivo não é tomada por frame
-- [ ] `mp3.Duration`: último frame truncado não invalida o arquivo
+- [x] `mp3.Duration`: último frame truncado não invalida o arquivo
 - [ ] `server import` grava `duration_ms` e `Songs` a devolve
 - [ ] Reimportar o mesmo arquivo não duplica a música (`sha256 UNIQUE`)
 - [ ] Arquivo que não é MP3 é ignorado pelo import, com aviso
