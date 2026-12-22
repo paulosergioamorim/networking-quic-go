@@ -1,0 +1,85 @@
+package server_test
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/quic-go/quic-go/http3"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+)
+
+func TestAdminStatsListsActiveConnections(t *testing.T) {
+	st := newStore(t)
+	_, udpAddr, pool := serve(t, server.New(st))
+	base := "https://" + udpAddr
+	ana, _ := h3User(t, base, pool, "ana")
+	bruno, _ := h3User(t, base, pool, "bruno")
+	if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := get(t, ana, base+"/admin/stats")
+	if code != http.StatusOK {
+		t.Fatalf("GET /admin/stats as admin: got %d, want 200", code)
+	}
+	for _, user := range []string{"ana", "bruno"} {
+		if !connectionRow(user).MatchString(body) {
+			t.Errorf("GET /admin/stats lacks the connection of %s:\n%s", user, body)
+		}
+	}
+	if code, _ := get(t, bruno, base+"/admin/stats"); code != http.StatusNotFound {
+		t.Errorf("GET /admin/stats as a user: got %d, want 404", code)
+	}
+}
+
+// connectionRow matches the table row of a connection of user: name, address,
+// RTT and bytes each way.
+func connectionRow(user string) *regexp.Regexp {
+	return regexp.MustCompile(`<td>` + user + `</td>\s*<td>127\.0\.0\.1:\d+</td>\s*` +
+		`<td>\d+\.\d{2} ms</td>\s*<td>[1-9]\d*</td>\s*<td>[1-9]\d*</td>`)
+}
+
+// h3User registers username over an HTTP/3 connection of its own, and returns
+// a client logged in on that connection and its transport.
+func h3User(t *testing.T, base string, pool *x509.CertPool, username string) (*http.Client, *http3.Transport) {
+	t.Helper()
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
+	t.Cleanup(func() { transport.Close() })
+	client := &http.Client{Transport: transport, Jar: jar, Timeout: 5 * time.Second}
+	resp, err := client.PostForm(base+"/register",
+		url.Values{"username": {username}, "password": {"correct horse battery"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return client, transport
+}
+
+func get(t *testing.T, client *http.Client, url string) (int, string) {
+	t.Helper()
+
+	resp, err := client.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(body)
+}

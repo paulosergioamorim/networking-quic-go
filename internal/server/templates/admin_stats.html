@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+{{- template "head" "Conexões ativas"}}
+<body class="app">
+	{{- template "sidebar" "admin_stats"}}
+	<main id="content" class="stage" hx-history-elt>
+		<header class="stage-header">
+			<h1>Conexões ativas</h1>
+		</header>
+		{{if .}}
+			<table class="tracks">
+				<thead>
+					<tr>
+						<th scope="col">Usuário</th>
+						<th scope="col">Endereço</th>
+						<th scope="col">RTT</th>
+						<th scope="col">Bytes enviados</th>
+						<th scope="col">Bytes recebidos</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .}}
+						<tr>
+							<td>{{or .User "—"}}</td>
+							<td>{{.Addr}}</td>
+							<td>{{millis .Stats.SmoothedRTT}}</td>
+							<td>{{.Stats.BytesSent}}</td>
+							<td>{{.Stats.BytesReceived}}</td>
+						</tr>
+					{{end}}
+				</tbody>
+			</table>
+		{{else}}
+			<p class="empty">Nenhuma conexão QUIC ativa.</p>
+		{{end}}
+	</main>
+	{{- template "playbar"}}
+</body>
+</html>

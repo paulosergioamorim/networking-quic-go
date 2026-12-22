@@ -14,6 +14,7 @@ func addAdminRoutes(mux *http.ServeMux, st *store.Store) {
 	admin.HandleFunc("GET /admin/{$}", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "admin")
 	})
+	admin.HandleFunc("GET /admin/stats", adminStats(st))
 	admin.HandleFunc("PATCH /admin/songs/{id}", updateSong(st))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
 

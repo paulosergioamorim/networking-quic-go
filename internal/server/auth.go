@@ -192,6 +192,9 @@ func requireSession(st *store.Store, h http.Handler) http.Handler {
 			serverError(w, "session", err)
 			return
 		}
+		if t := requestConn(r); t != nil {
+			t.userID.Store(userID)
+		}
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey{}, userID)))
 	})
 }

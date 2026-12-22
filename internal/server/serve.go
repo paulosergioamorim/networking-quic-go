@@ -17,11 +17,12 @@ import (
 // ctx is done or either transport fails. Each request is logged. With QLOGDIR
 // set, each QUIC connection is traced to a qlog file there.
 func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler) error {
-	h = logAccess(h)
+	conns := &connRegistry{}
+	h = conns.provide(logAccess(h))
 	h3 := &http3.Server{
 		Handler:     h,
 		TLSConfig:   http3.ConfigureTLSConfig(tlsConf),
-		ConnContext: withQUICConn,
+		ConnContext: conns.track,
 		// Writes one qlog file per connection when QLOGDIR is set; a no-op otherwise.
 		QUICConfig: &quic.Config{Tracer: qlog.DefaultConnectionTracer},
 	}

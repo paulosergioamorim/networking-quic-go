@@ -76,6 +76,15 @@ func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	return nil
 }
 
+// Username returns the name of the user with userID.
+func (s *Store) Username(ctx context.Context, userID int64) (string, error) {
+	var name string
+	if err := s.db.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ?`, userID).Scan(&name); err != nil {
+		return "", fmt.Errorf("username of %d: %w", userID, err)
+	}
+	return name, nil
+}
+
 // SetAdmin grants or revokes the admin role of username, or returns ErrNotFound.
 func (s *Store) SetAdmin(ctx context.Context, username string, admin bool) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE users SET is_admin = ? WHERE username = ?`, admin, username)
