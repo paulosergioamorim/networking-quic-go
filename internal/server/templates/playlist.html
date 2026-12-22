@@ -1,18 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>{{.Name}}</title>
-	<link rel="stylesheet" href="/static/app.css">
-	<script src="/static/htmx.min.js"></script>
-	<script src="/static/sortable.min.js"></script>
-	<script src="/static/edit.js"></script>
-	<script src="/static/playlist.js"></script>
-</head>
+{{- template "head" .Name}}
 <body class="app">
 	{{- template "sidebar" "playlists"}}
-	<main id="content" class="stage">
+	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>
 				<input class="title-input inline-edit" name="name" value="{{.Name}}" aria-label="Nome da playlist" title="Clique para renomear" autocomplete="off" hx-put="/playlists/{{.ID}}" hx-trigger="change" hx-target="#content" hx-select="#content" hx-swap="outerHTML">

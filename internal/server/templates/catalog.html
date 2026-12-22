@@ -1,16 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Catálogo</title>
-	<link rel="stylesheet" href="/static/app.css">
-	<script src="/static/htmx.min.js"></script>
-	<script src="/static/edit.js"></script>
-</head>
+{{- template "head" "Catálogo"}}
 <body class="app">
 	{{- template "sidebar" "catalog"}}
-	<main id="content" class="stage">
+	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>Catálogo</h1>
 			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>

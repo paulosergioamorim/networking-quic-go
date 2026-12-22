@@ -1,20 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Playlists</title>
-	<link rel="stylesheet" href="/static/app.css">
-	<script src="/static/htmx.min.js"></script>
-</head>
+{{- template "head" "Playlists"}}
 <body class="app">
 	{{- template "sidebar" "playlists"}}
-	<main id="content" class="stage">
+	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>Playlists</h1>
 			<p class="stage-meta">{{len .Playlists}} {{if eq (len .Playlists) 1}}playlist{{else}}playlists{{end}}</p>
 		</header>
-		<form method="post" action="/playlists" class="new-playlist">
+		<form method="post" action="/playlists" class="new-playlist" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 			<label>Nova playlist <input name="name" required></label>
 			<button class="btn-primary">Criar</button>
 		</form>
@@ -22,7 +16,7 @@
 			<p class="form-error" role="alert">{{.}}</p>
 		{{end}}
 		{{if .Playlists}}
-			<ul class="playlists">
+			<ul class="playlists" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 				{{range .Playlists}}
 					<li><a href="/playlists/{{.ID}}">{{.Name}}</a></li>
 				{{end}}

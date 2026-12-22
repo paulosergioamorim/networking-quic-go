@@ -1,7 +1,24 @@
+{{/* One head for every page: moving between them keeps the first one loaded. */}}
+{{define "head"}}
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.}}</title>
+	{{/* No history snapshots: Back asks the server, so it is never stale, and a signed-in page is not left in browser storage. */}}
+	<meta name="htmx-config" content='{"historyCacheSize": 0}'>
+	<link rel="stylesheet" href="/static/app.css">
+	<script src="/static/htmx.min.js"></script>
+	<script src="/static/sortable.min.js"></script>
+	<script src="/static/navigation.js"></script>
+	<script src="/static/edit.js"></script>
+	<script src="/static/playlist.js"></script>
+</head>
+{{- end}}
+
 {{define "sidebar"}}
 	<nav class="sidebar" aria-label="Principal">
-		<a class="wordmark" href="/">quic fm</a>
-		<ul class="nav">
+		<a class="wordmark" href="/" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">quic fm</a>
+		<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 			<li><a href="/"{{if eq . "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
 			<li><a href="/playlists"{{if eq . "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
 		</ul>

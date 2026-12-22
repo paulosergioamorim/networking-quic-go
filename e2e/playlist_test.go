@@ -288,6 +288,94 @@ func TestPlaylistPlaysInSequence(t *testing.T) {
 	playing("after it ends", ids[2], "c")
 }
 
+func TestNavigationKeepsThePlayer(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	for _, title := range []string{"a", "b"} {
+		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		must(t, err)
+		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
+	}
+	must(t, goTo(page, "/"))
+	// Lost if the page reloads or the player is replaced.
+	_, err := page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
+	must(t, err)
+
+	// at waits for the page at path to be on screen, with the same player.
+	at := func(step, path, heading, current string) {
+		t.Helper()
+		_, err := page.WaitForFunction(`([path, heading, current]) => {
+			const title = document.querySelector("#content h1 input")?.value ??
+				document.querySelector("#content h1")?.textContent;
+			return !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				location.pathname === path && title === heading &&
+				document.querySelector(".nav [aria-current=page]")?.textContent === current &&
+				document.querySelectorAll("#content").length === 1;
+		}`, []any{path, heading, current})
+		if err != nil {
+			t.Fatalf("%s: never showed %s titled %q under %q: %v", step, path, heading, current, err)
+		}
+		mark, err := page.Evaluate(`document.querySelector("#player").dataset.mark ?? "gone"`)
+		must(t, err)
+		if mark != "kept" {
+			t.Fatalf("%s: the player was replaced", step)
+		}
+	}
+	click := func(selector string) {
+		t.Helper()
+		must(t, page.Locator(selector).Click())
+	}
+	detail := fmt.Sprintf("/playlists/%d", playlist)
+	// drag moves the first track down and waits for the server to take it.
+	drag := func(step string) {
+		t.Helper()
+		_, err := page.ExpectResponse("**/move", func() error {
+			return page.Locator(".drag-handle").First().DragTo(page.Locator("tbody tr").Nth(1))
+		})
+		if err != nil {
+			t.Fatalf("%s: dragging moved nothing: %v", step, err)
+		}
+	}
+
+	click(`.nav a:text-is("Playlists")`)
+	at("menu to playlists", "/playlists", "Playlists", "Playlists")
+
+	must(t, page.Locator(".new-playlist [name=name]").Fill("samba"))
+	click(".new-playlist button")
+	must(t, page.Locator(`.playlists a:text-is("samba")`).WaitFor())
+	at("create a playlist", "/playlists", "Playlists", "Playlists")
+
+	click(`.playlists a:text-is("rock")`)
+	at("open a playlist", detail, "rock", "Playlists")
+	drag("arriving by link")
+	at("after dragging", detail, "rock", "Playlists")
+
+	click(`.nav a:text-is("Catálogo")`)
+	at("menu to catalog", "/", "Catálogo", "Catálogo")
+	// The catalog's own htmx attributes must survive arriving this way.
+	click(".add-to >> nth=0 >> button")
+	must(t, page.Locator(`.add-to output:has-text("Adicionada a")`).First().WaitFor())
+
+	_, err = page.GoBack()
+	must(t, err)
+	at("back", detail, "rock", "Playlists")
+	drag("arriving by the back button")
+	at("after dragging again", detail, "rock", "Playlists")
+
+	click(".wordmark")
+	at("wordmark", "/", "Catálogo", "Catálogo")
+
+	// Back must show what is stored now, not a copy kept from the last visit:
+	// tracks are addressed by position.
+	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 0))
+	_, err = page.GoBack()
+	must(t, err)
+	at("back after a change", detail, "rock", "Playlists")
+	if n, err := page.Locator(".drag-handle").Count(); err != nil || n != 2 {
+		t.Errorf("back after a change: got %d tracks, err %v; want 2", n, err)
+	}
+}
+
 func newPage(t *testing.T, baseURL string) playwright.Page {
 	t.Helper()
 	pw, err := playwright.Run()
