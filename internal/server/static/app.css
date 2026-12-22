@@ -356,14 +356,14 @@ input.track-artist:hover { border-bottom-color: var(--smoke); }
 input.track-title:focus,
 input.track-artist:focus { border-bottom-color: var(--amber); }
 
-/* Play bar. */
+/* Play bar: what is playing, the transport, the volume. */
 
 .playbar {
 	position: fixed;
 	inset: auto 0 0 0;
 	display: grid;
-	grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-	gap: 1.5rem;
+	grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) minmax(0, 11rem);
+	gap: 2rem;
 	align-items: center;
 	height: var(--playbar-h);
 	padding: 0 1.5rem;
@@ -392,14 +392,159 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 	color: var(--smoke);
 }
 
-.playbar audio {
-	/* Without an explicit height, grid sizing takes a src-less <audio> as a
-	   150px-tall replaced element and the row overflows the bar. */
-	height: 2.5rem;
+.transport {
+	display: flex;
+	gap: 0.875rem;
+	align-items: center;
 	width: 100%;
-	max-width: 40rem;
+	max-width: 44rem;
 	justify-self: center;
 }
+
+.toggle {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 3rem;
+	height: 3rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	cursor: pointer;
+	color: var(--ink);
+	background: var(--amber);
+	transition: transform 120ms ease-out;
+}
+
+.toggle:hover:enabled { transform: scale(1.06); }
+.toggle:active:enabled { transform: scale(0.96); }
+
+.toggle:disabled {
+	cursor: default;
+	color: var(--smoke);
+	background: var(--wing);
+}
+
+.toggle svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: currentColor;
+}
+
+.toggle .icon-pause,
+.is-playing .toggle .icon-play { display: none; }
+.is-playing .toggle .icon-pause { display: block; }
+
+.time {
+	min-width: 2.75rem;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: var(--smoke);
+}
+
+/* A thin track, amber up to the thumb, which shows on approach. */
+.slider {
+	--fill: 0%;
+	flex: 1;
+	min-width: 0;
+	height: 1.5rem;
+	margin: 0;
+	appearance: none;
+	cursor: pointer;
+	background: transparent;
+}
+
+.slider::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 2px;
+	background: linear-gradient(to right, var(--amber) var(--fill), var(--wing) var(--fill));
+}
+
+.slider::-webkit-slider-thumb {
+	appearance: none;
+	width: 12px;
+	height: 12px;
+	margin-top: -4px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--chalk);
+	opacity: 0;
+}
+
+.slider::-moz-range-track {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--wing);
+}
+
+.slider::-moz-range-progress {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--amber);
+}
+
+.slider::-moz-range-thumb {
+	width: 12px;
+	height: 12px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--chalk);
+	opacity: 0;
+}
+
+.slider:hover:enabled::-webkit-slider-thumb,
+.slider:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.slider:hover:enabled::-moz-range-thumb,
+.slider:focus-visible::-moz-range-thumb { opacity: 1; }
+
+.slider:disabled { cursor: default; }
+
+/* No hover on touch screens, so the thumb is always there. */
+@media (hover: none) {
+	.slider:enabled::-webkit-slider-thumb { opacity: 1; }
+	.slider:enabled::-moz-range-thumb { opacity: 1; }
+}
+
+.volume {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+.mute {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	cursor: pointer;
+	color: var(--smoke);
+	background: none;
+}
+
+.mute:hover { color: var(--chalk); }
+
+.mute svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: currentColor;
+}
+
+.mute .waves,
+.mute .cross {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.4;
+	stroke-linecap: round;
+}
+
+.mute .cross,
+.is-muted .mute .waves { display: none; }
+.is-muted .mute .cross { display: inline; }
 
 /* htmx marks swapped-in content with .htmx-added until it settles: the new
    track's name fades in, the one motion on the page. */
@@ -523,6 +668,9 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 		align-content: center;
 		padding: 0 1rem;
 	}
+
+	/* Phones have volume buttons of their own. */
+	.volume { display: none; }
 
 	.tracks .col-time { width: 4rem; }
 }

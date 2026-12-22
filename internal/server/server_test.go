@@ -258,7 +258,7 @@ func TestPlayerFragment(t *testing.T) {
 		wantBody string
 	}{
 		{"known song", fmt.Sprintf("/player/%d", id), http.StatusOK,
-			fmt.Sprintf(`<audio id="player" src="/songs/%d/audio" controls autoplay></audio>`, id)},
+			fmt.Sprintf(`<audio id="player" src="/songs/%d/audio" autoplay></audio>`, id)},
 		{"unknown song", fmt.Sprintf("/player/%d", id+1), http.StatusNotFound, ""},
 		{"non-numeric id", "/player/abc", http.StatusNotFound, ""},
 	}

@@ -265,7 +265,9 @@ func TestPlaylistPlaysInSequence(t *testing.T) {
 		t.Helper()
 		src := fmt.Sprintf("/songs/%d/audio", id)
 		selector := fmt.Sprintf(`#player[src="%s"]:not(.htmx-settling):not(.htmx-added)`, src)
-		if err := page.Locator(selector).WaitFor(); err != nil {
+		// Without native controls the <audio> takes no space on screen.
+		attached := playwright.LocatorWaitForOptions{State: playwright.WaitForSelectorStateAttached}
+		if err := page.Locator(selector).WaitFor(attached); err != nil {
 			t.Fatalf("%s: player never got %s: %v", step, src, err)
 		}
 		if err := page.Locator(fmt.Sprintf(`#now-playing .now-title:text-is("%s")`, title)).WaitFor(); err != nil {
