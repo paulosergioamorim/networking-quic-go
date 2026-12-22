@@ -39,8 +39,10 @@ func addAuthRoutes(mux *http.ServeMux, st *store.Store, params auth.Params) {
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		render(w, "login.html", loginPage{})
 	})
-	mux.HandleFunc("POST /register", register(st, hasher))
-	mux.HandleFunc("POST /login", login(st, hasher))
+	attempts := newAttemptLimiter()
+	const tooMany = "Muitas tentativas. Aguarde um minuto."
+	mux.HandleFunc("POST /register", attempts.limit(register(st, hasher), loginPage{RegisterError: tooMany}))
+	mux.HandleFunc("POST /login", attempts.limit(login(st, hasher), loginPage{LoginError: tooMany}))
 }
 
 func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
