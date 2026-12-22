@@ -30,6 +30,18 @@ CREATE TABLE IF NOT EXISTS song_data (
 	song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
 	data    BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+	id            INTEGER PRIMARY KEY,
+	username      TEXT NOT NULL UNIQUE,
+	password_hash TEXT NOT NULL,
+	is_admin      INTEGER NOT NULL DEFAULT 0,
+	created_at    INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE TABLE IF NOT EXISTS sessions (
+	token      TEXT PRIMARY KEY,
+	user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	expires_at INTEGER NOT NULL -- unix seconds
+);
 `
 
 var ErrNotFound = errors.New("not found")

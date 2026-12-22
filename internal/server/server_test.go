@@ -14,7 +14,9 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +34,7 @@ func TestAudioOverHTTP3(t *testing.T) {
 	want := []byte("ID3\x04fake mp3 bytes")
 	st, id := storeWithSong(t, want)
 
-	_, udpAddr, pool := serve(t, server.New(st))
+	_, udpAddr, pool := serve(t, withSession(t, server.New(st)))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
@@ -53,10 +55,60 @@ func TestAudioOverHTTP3(t *testing.T) {
 	}
 }
 
+func TestRegisterLoginListsCatalogOverHTTP3(t *testing.T) {
+	st, _ := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	_, udpAddr, pool := serve(t, server.New(st))
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
+	t.Cleanup(func() { transport.Close() })
+	client := &http.Client{
+		Transport: transport,
+		Jar:       jar,
+		Timeout:   5 * time.Second,
+		// Each redirect is a step under test, so the client must not follow it.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	base := "https://" + udpAddr
+
+	expect := func(resp *http.Response, err error, wantCode int, wantLocation, wantBody string) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != wantCode || resp.Proto != "HTTP/3.0" ||
+			resp.Header.Get("Location") != wantLocation || !strings.Contains(string(body), wantBody) {
+			t.Fatalf("%s %s: got %d %s Location %q body %q, want %d HTTP/3.0 Location %q containing %q",
+				resp.Request.Method, resp.Request.URL.Path, resp.StatusCode, resp.Proto,
+				resp.Header.Get("Location"), body, wantCode, wantLocation, wantBody)
+		}
+	}
+	credentials := url.Values{"username": {"alice"}, "password": {"correct horse battery"}}
+
+	resp, err := client.Get(base + "/")
+	expect(resp, err, http.StatusSeeOther, "/login", "")
+	resp, err = client.Get(base + "/login")
+	expect(resp, err, http.StatusOK, "", `action="/register"`)
+	resp, err = client.PostForm(base+"/register", credentials)
+	expect(resp, err, http.StatusSeeOther, "/login", "")
+	resp, err = client.PostForm(base+"/login", credentials)
+	expect(resp, err, http.StatusSeeOther, "/", "")
+	resp, err = client.Get(base + "/")
+	expect(resp, err, http.StatusOK, "", `hx-get="/player/`)
+}
+
 func TestTCPAdvertisesHTTP3(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 
-	tcpAddr, udpAddr, pool := serve(t, server.New(st))
+	tcpAddr, udpAddr, pool := serve(t, withSession(t, server.New(st)))
 
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}
 	t.Cleanup(transport.CloseIdleConnections)
@@ -83,7 +135,7 @@ func TestAudioRange(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/songs/%d/audio", id), nil)
 	req.Header.Set("Range", "bytes=4-7")
 	rec := httptest.NewRecorder()
-	server.New(st).ServeHTTP(rec, req)
+	withSession(t, server.New(st)).ServeHTTP(rec, req)
 
 	wantRange := fmt.Sprintf("bytes 4-7/%d", len(data))
 	if rec.Code != http.StatusPartialContent ||
@@ -96,7 +148,7 @@ func TestAudioRange(t *testing.T) {
 
 func TestAudioNotFound(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := server.New(st)
+	h := withSession(t, server.New(st))
 
 	tests := []struct {
 		name string
@@ -135,7 +187,7 @@ func TestCatalogListsSongs(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	server.New(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	withSession(t, server.New(st)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("GET /: got %d %q, want 200 text/html", rec.Code, rec.Header().Get("Content-Type"))
@@ -156,7 +208,7 @@ func TestCatalogListsSongs(t *testing.T) {
 
 func TestHTMXServedFromBinary(t *testing.T) {
 	st, _ := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := server.New(st)
+	h := withSession(t, server.New(st))
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/htmx.min.js", nil))
@@ -178,7 +230,7 @@ func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 
 	rec := httptest.NewRecorder()
-	server.New(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	withSession(t, server.New(st)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	body := rec.Body.String()
 
 	if n := strings.Count(body, "<audio"); n != 1 {
@@ -197,7 +249,7 @@ func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
 
 func TestPlayerFragment(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := server.New(st)
+	h := withSession(t, server.New(st))
 
 	tests := []struct {
 		name     string
@@ -224,7 +276,7 @@ func TestPlayerFragment(t *testing.T) {
 func TestServeWritesTLSKeyLog(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	var keyLog syncBuffer
-	tcpAddr, udpAddr, pool := serveTLS(t, server.New(st), &tls.Config{KeyLogWriter: &keyLog})
+	tcpAddr, udpAddr, pool := serveTLS(t, withSession(t, server.New(st)), &tls.Config{KeyLogWriter: &keyLog})
 
 	h3 := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { h3.Close() })
@@ -277,7 +329,7 @@ func TestServeWritesQlogToQLOGDIR(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 	})
-	_, udpAddr, pool := serve(t, server.New(st))
+	_, udpAddr, pool := serve(t, withSession(t, server.New(st)))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
@@ -390,4 +442,34 @@ func selfSignedCert(t *testing.T) (tls.Certificate, *x509.CertPool) {
 	pool := x509.NewCertPool()
 	pool.AddCert(leaf)
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, pool
+}
+
+// withSession registers and logs in a user through h, and returns h with that
+// user's session cookie added to every request.
+func withSession(t *testing.T, h http.Handler) http.Handler {
+	t.Helper()
+
+	form := url.Values{"username": {"tester"}, "password": {"correct horse battery"}}.Encode()
+	var cookie *http.Cookie
+	for _, path := range []string{"/register", "/login"} {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("POST %s: got %d %q, want 303", path, rec.Code, rec.Body.String())
+		}
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == "session" {
+				cookie = c
+			}
+		}
+	}
+	if cookie == nil {
+		t.Fatal("login set no session cookie")
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.AddCookie(cookie)
+		h.ServeHTTP(w, r)
+	})
 }

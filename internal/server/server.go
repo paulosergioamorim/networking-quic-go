@@ -30,7 +30,15 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 func New(st *store.Store) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.FileServerFS(staticFS))
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		render(w, "login.html", nil)
+	})
+	mux.HandleFunc("POST /register", register(st))
+	mux.HandleFunc("POST /login", login(st))
+
+	protected := http.NewServeMux()
+	mux.Handle("/", requireSession(st, protected))
+	protected.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		songs, err := st.Songs(r.Context())
 		if err != nil {
 			serverError(w, "list songs", err)
@@ -38,7 +46,7 @@ func New(st *store.Store) http.Handler {
 		}
 		render(w, "catalog.html", songs)
 	})
-	mux.HandleFunc("GET /player/{id}", func(w http.ResponseWriter, r *http.Request) {
+	protected.HandleFunc("GET /player/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
 		if !ok {
 			http.NotFound(w, r)
@@ -55,7 +63,7 @@ func New(st *store.Store) http.Handler {
 		}
 		render(w, "player.html", song)
 	})
-	mux.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
+	protected.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
 		if !ok {
 			http.NotFound(w, r)

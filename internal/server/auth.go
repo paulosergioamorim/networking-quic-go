@@ -1,0 +1,88 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+)
+
+const (
+	sessionCookie = "session"
+	sessionTTL    = 30 * 24 * time.Hour
+)
+
+func register(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		hash, err := auth.Hash(r.PostFormValue("password"))
+		if err != nil {
+			serverError(w, "register", err)
+			return
+		}
+		if _, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash); err != nil {
+			serverError(w, "register", err)
+			return
+		}
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	}
+}
+
+func login(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, hash, err := st.PasswordHash(r.Context(), r.PostFormValue("username"))
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "usuário ou senha inválidos", http.StatusUnauthorized)
+			return
+		}
+		if err != nil {
+			serverError(w, "login", err)
+			return
+		}
+		ok, err := auth.Verify(r.PostFormValue("password"), hash)
+		if err != nil {
+			serverError(w, "login", err)
+			return
+		}
+		if !ok {
+			http.Error(w, "usuário ou senha inválidos", http.StatusUnauthorized)
+			return
+		}
+		token, err := st.CreateSession(r.Context(), id, sessionTTL)
+		if err != nil {
+			serverError(w, "login", err)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name:     sessionCookie,
+			Value:    token,
+			Path:     "/",
+			MaxAge:   int(sessionTTL / time.Second),
+			HttpOnly: true,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+		})
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}
+}
+
+// requireSession lets through requests carrying a live session cookie and
+// sends the rest to the login page.
+func requireSession(st *store.Store, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookie)
+		if err == nil {
+			_, err = st.SessionUser(r.Context(), c.Value)
+		}
+		if errors.Is(err, http.ErrNoCookie) || errors.Is(err, store.ErrNotFound) {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		if err != nil {
+			serverError(w, "session", err)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}

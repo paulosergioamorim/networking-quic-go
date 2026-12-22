@@ -36,7 +36,7 @@ semáforo), sessões no `store`.
 
 ### Tracer bullet
 
-- [ ] `POST /register` → `POST /login` (cookie) → `GET /` sobre HTTP/3 lista o catálogo; sem cookie → `303 /login`
+- [x] `POST /register` → `POST /login` (cookie) → `GET /` sobre HTTP/3 lista o catálogo; sem cookie → `303 /login`
 
 ### auth
 
