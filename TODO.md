@@ -75,7 +75,7 @@ semáforo), sessões no `store`.
 - [x] Adicionar música vai para o fim (só na própria playlist)
 - [x] Remover música fecha o buraco nas posições
 - [x] Reordenar (mover da posição i para j) mantém as posições contíguas
-- [ ] Apagar música do catálogo a tira das playlists (`ON DELETE CASCADE`)
+- [x] `DeleteSong` tira a música do catálogo e das playlists, sem deixar buracos
 
 ### Reprodução em sequência
 

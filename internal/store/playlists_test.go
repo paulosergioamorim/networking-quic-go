@@ -290,3 +290,56 @@ func playlistTitles(t *testing.T, st *store.Store, userID, playlistID int64) str
 	}
 	return b.String()
 }
+
+func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	songs := map[rune]int64{}
+	for _, title := range "abc" {
+		id, _, err := st.AddSong(ctx, store.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		songs[title] = id
+	}
+	playlistOf := func(userID int64, titles string) int64 {
+		t.Helper()
+		id, err := st.CreatePlaylist(ctx, userID, titles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, title := range titles {
+			if err := st.AddToPlaylist(ctx, userID, id, songs[title]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return id
+	}
+	// Repeated, adjacent and last, so closing one gap moves another occurrence.
+	anas := playlistOf(ana, "abbcb")
+	bias := playlistOf(bia, "cbc")
+
+	if err := st.DeleteSong(ctx, songs['b']); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistTitles(t, st, ana, anas); got != "ac" {
+		t.Errorf("ana's playlist: got %q, want %q", got, "ac")
+	}
+	if got := playlistTitles(t, st, bia, bias); got != "cc" {
+		t.Errorf("bia's playlist: got %q, want %q", got, "cc")
+	}
+	// Listing hides gaps; addressing the second track by position does not.
+	if err := st.RemoveFromPlaylist(ctx, ana, anas, 1); err != nil {
+		t.Errorf("remove position 1 after DeleteSong: %v", err)
+	}
+	if _, err := st.Song(ctx, songs['b']); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("Song of a deleted song: got err %v, want ErrNotFound", err)
+	}
+	if err := st.DeleteSong(ctx, songs['b']); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeleteSong twice: got err %v, want ErrNotFound", err)
+	}
+}

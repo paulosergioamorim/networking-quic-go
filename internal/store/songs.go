@@ -152,3 +152,44 @@ func (s *Store) querySongs(ctx context.Context, query string, args ...any) ([]So
 	}
 	return songs, rows.Err()
 }
+
+// DeleteSong removes song id from the catalog and from every playlist, or
+// returns ErrNotFound.
+func (s *Store) DeleteSong(ctx context.Context, id int64) error {
+	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
+		tx, err := c.BeginImmediate()
+		if err != nil {
+			return err
+		}
+		defer tx.End(&err)
+
+		// A cascade would leave holes in the positions, so tracks are removed one
+		// at a time. Each removal shifts the rest, hence the fresh lookup.
+		for {
+			var playlistID int64
+			var position int
+			found, err := queryRow(c, `SELECT playlist_id, position FROM playlist_songs WHERE song_id = ? LIMIT 1`,
+				func(row *sqlite3.Stmt) { playlistID, position = row.ColumnInt64(0), row.ColumnInt(1) }, id)
+			if err != nil {
+				return err
+			}
+			if !found {
+				break
+			}
+			if err := removeTrack(c, playlistID, position); err != nil {
+				return err
+			}
+		}
+		if err := exec(c, `DELETE FROM songs WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if c.Changes() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("delete song %d: %w", id, err)
+	}
+	return nil
+}

@@ -138,21 +138,7 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64
 		if err := requireTrack(c, userID, playlistID, position); err != nil {
 			return err
 		}
-		// Songs move back and the last row goes, so no position is rewritten and
-		// the primary key cannot collide halfway through.
-		err = exec(c, `
-			UPDATE playlist_songs AS ps SET song_id = next.song_id
-			FROM playlist_songs AS next
-			WHERE ps.playlist_id = ? AND ps.position >= ?
-				AND next.playlist_id = ps.playlist_id AND next.position = ps.position + 1`,
-			playlistID, position)
-		if err != nil {
-			return err
-		}
-		return exec(c, `
-			DELETE FROM playlist_songs WHERE playlist_id = ?1
-				AND position = (SELECT MAX(position) FROM playlist_songs WHERE playlist_id = ?1)`,
-			playlistID)
+		return removeTrack(c, playlistID, position)
 	})
 	if err != nil {
 		return fmt.Errorf("remove track %d of playlist %d: %w", position, playlistID, err)
@@ -194,6 +180,26 @@ func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, fr
 		return fmt.Errorf("move track %d to %d in playlist %d: %w", from, to, playlistID, err)
 	}
 	return nil
+}
+
+// removeTrack deletes the track at position, which must exist, and closes the gap.
+// It must run inside a transaction.
+func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
+	// Songs move back and the last row goes, so no position is rewritten and
+	// the primary key cannot collide halfway through.
+	err := exec(c, `
+		UPDATE playlist_songs AS ps SET song_id = next.song_id
+		FROM playlist_songs AS next
+		WHERE ps.playlist_id = ? AND ps.position >= ?
+			AND next.playlist_id = ps.playlist_id AND next.position = ps.position + 1`,
+		playlistID, position)
+	if err != nil {
+		return err
+	}
+	return exec(c, `
+		DELETE FROM playlist_songs WHERE playlist_id = ?1
+			AND position = (SELECT MAX(position) FROM playlist_songs WHERE playlist_id = ?1)`,
+		playlistID)
 }
 
 // requireTrack returns ErrNotFound unless userID owns playlist playlistID and it
