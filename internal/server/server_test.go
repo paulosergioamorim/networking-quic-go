@@ -68,6 +68,28 @@ func TestAudioRange(t *testing.T) {
 	}
 }
 
+func TestAudioNotFound(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := server.New(st)
+
+	tests := []struct {
+		name string
+		path string
+	}{
+		{"unknown id", fmt.Sprintf("/songs/%d/audio", id+1)},
+		{"non-numeric id", "/songs/abc/audio"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("GET %s: got %d, want 404", tt.path, rec.Code)
+			}
+		})
+	}
+}
+
 // storeWithSong opens a fresh store holding a single song with the given audio.
 func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	t.Helper()

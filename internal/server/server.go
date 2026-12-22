@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -23,6 +24,10 @@ func New(st *store.Store) http.Handler {
 			http.ServeContent(w, r, "", time.Time{}, audio)
 			return nil
 		})
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
 		if err != nil {
 			slog.Error("serve audio", "err", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)

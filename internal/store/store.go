@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS song_data (
 	data    BLOB NOT NULL
 );
 `
+
+var ErrNotFound = errors.New("not found")
 
 type Store struct {
 	db *sql.DB
@@ -124,7 +127,7 @@ func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, au
 			if err := stmt.Err(); err != nil {
 				return err
 			}
-			return fmt.Errorf("song not found")
+			return ErrNotFound
 		}
 		mime := stmt.ColumnText(0)
 
