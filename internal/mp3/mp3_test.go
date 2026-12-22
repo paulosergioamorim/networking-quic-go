@@ -25,6 +25,12 @@ func TestDuration(t *testing.T) {
 		{"leading ID3v2 tag", concat(id3v2Tag, frames(100, mpeg1Header, 417)), 2612},
 		// Padding bit set (0x92 = 0x90 | 0x02): each frame is one byte longer.
 		{"padded frames", frames(100, []byte{0xFF, 0xFB, 0x92, 0x64}, 418), 2612},
+		// MPEG-2 Layer III, 64 kbit/s, 22.05 kHz: 208-byte frames of 576 samples;
+		// 50 * 576 / 22050 Hz = 1.3061 s
+		{"MPEG-2", frames(50, []byte{0xFF, 0xF3, 0x80, 0x64}, 208), 1306},
+		// MPEG-2.5 Layer III, 32 kbit/s, 11.025 kHz: 208-byte frames of 576 samples;
+		// 25 * 576 / 11025 Hz = 1.3061 s
+		{"MPEG-2.5", frames(25, []byte{0xFF, 0xE3, 0x40, 0x64}, 208), 1306},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

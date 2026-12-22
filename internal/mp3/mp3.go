@@ -10,12 +10,13 @@ import (
 
 var errBadHeader = errors.New("bad frame header")
 
-// MPEG-1 Layer III bitrates in kbit/s, by bitrate index; 0 is free format.
-var bitratesV1L3 = [16]int{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}
+// Layer III bitrates in kbit/s, by bitrate index; 0 is free format.
+var (
+	bitratesV1L3 = [16]int{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}
+	bitratesV2L3 = [16]int{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}
+)
 
 var sampleRatesV1 = [4]int{44100, 48000, 32000, 0}
-
-const samplesV1L3 = 1152
 
 // Duration returns the playing time of the MP3 stream in r.
 func Duration(r io.Reader) (time.Duration, error) {
@@ -32,15 +33,15 @@ func Duration(r io.Reader) (time.Duration, error) {
 		} else if err != nil {
 			return 0, fmt.Errorf("read frame header: %w", err)
 		}
-		size, frameRate, err := parseHeader(h)
+		f, err := parseHeader(h)
 		if err != nil {
 			return 0, err
 		}
-		if _, err := br.Discard(size - len(h)); err != nil {
+		if _, err := br.Discard(f.size - len(h)); err != nil {
 			return 0, fmt.Errorf("skip frame: %w", err)
 		}
-		samples += samplesV1L3
-		rate = frameRate
+		samples += int64(f.samples)
+		rate = f.rate
 	}
 	if rate == 0 {
 		return 0, nil
@@ -48,18 +49,34 @@ func Duration(r io.Reader) (time.Duration, error) {
 	return time.Duration(samples) * time.Second / time.Duration(rate), nil
 }
 
-// parseHeader returns the frame's length in bytes and its sample rate.
-func parseHeader(h [4]byte) (size, rate int, err error) {
-	if h[0] != 0xFF || h[1]&0xFE != 0xFA { // sync, MPEG-1, Layer III
-		return 0, 0, errBadHeader
+type frame struct {
+	size    int // bytes, header included
+	samples int // per channel
+	rate    int // Hz
+}
+
+// parseHeader decodes a Layer III frame header.
+func parseHeader(h [4]byte) (frame, error) {
+	if h[0] != 0xFF || h[1]&0xE0 != 0xE0 || h[1]>>1&0x3 != 0x1 { // sync, Layer III
+		return frame{}, errBadHeader
 	}
-	bitrate := bitratesV1L3[h[2]>>4] * 1000
-	rate = sampleRatesV1[h[2]>>2&0x3]
+	bitrates, samples, rateDivisor := bitratesV1L3, 1152, 1
+	switch h[1] >> 3 & 0x3 {
+	case 0x3: // MPEG-1
+	case 0x2: // MPEG-2
+		bitrates, samples, rateDivisor = bitratesV2L3, 576, 2
+	case 0x0: // MPEG-2.5
+		bitrates, samples, rateDivisor = bitratesV2L3, 576, 4
+	default:
+		return frame{}, errBadHeader
+	}
+	bitrate := bitrates[h[2]>>4] * 1000
+	rate := sampleRatesV1[h[2]>>2&0x3] / rateDivisor
 	if bitrate == 0 || rate == 0 {
-		return 0, 0, errBadHeader
+		return frame{}, errBadHeader
 	}
 	padding := int(h[2] >> 1 & 1)
-	return samplesV1L3/8*bitrate/rate + padding, rate, nil
+	return frame{size: samples/8*bitrate/rate + padding, samples: samples, rate: rate}, nil
 }
 
 // skipID3v2 discards the ID3v2 tag at the start of the stream, if any.
