@@ -40,3 +40,21 @@ func TestHasherWaitsForSemaphore(t *testing.T) {
 		t.Fatalf("slot not released after Hash and Verify: %v", err)
 	}
 }
+
+func TestVerifyMissingCostsASlot(t *testing.T) {
+	sem := auth.NewSemaphore(1)
+	h := auth.NewHasher(auth.DefaultParams, sem)
+
+	if err := h.VerifyMissing(context.Background(), "password"); err != nil {
+		t.Fatalf("VerifyMissing with a free slot: %v", err)
+	}
+
+	if err := sem.Acquire(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := h.VerifyMissing(cancelled, "password"); !errors.Is(err, context.Canceled) {
+		t.Errorf("VerifyMissing with every slot taken: got %v, want context.Canceled", err)
+	}
+}

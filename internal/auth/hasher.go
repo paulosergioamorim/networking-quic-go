@@ -7,10 +7,14 @@ import "context"
 type Hasher struct {
 	params Params
 	sem    *Semaphore
+	decoy  string // a hash under params that no password is expected to match
 }
 
 func NewHasher(p Params, sem *Semaphore) *Hasher {
-	return &Hasher{params: p, sem: sem}
+	// Verify derives a key from the parameters, salt and key length alone, so
+	// zeros cost as much as a real hash without computing one here.
+	decoy := encode(p, make([]byte, saltLen), make([]byte, hashLen))
+	return &Hasher{params: p, sem: sem, decoy: decoy}
 }
 
 // Hash is Hash under h's parameters, once a slot is free or ctx ends.
@@ -29,4 +33,11 @@ func (h *Hasher) Verify(ctx context.Context, password, encoded string) (bool, er
 	}
 	defer h.sem.Release()
 	return Verify(password, encoded)
+}
+
+// VerifyMissing does the work of Verify for a user that does not exist, so
+// response times do not tell which usernames are taken.
+func (h *Hasher) VerifyMissing(ctx context.Context, password string) error {
+	_, err := h.Verify(ctx, password, h.decoy)
+	return err
 }
