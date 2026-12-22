@@ -156,20 +156,47 @@ func signedIn(t *testing.T) (st *store.Store, page playwright.Page, userID, play
 }
 
 func TestRenamePlaylist(t *testing.T) {
-	_, page, _, playlist := signedIn(t)
+	st, page, userID, playlist := signedIn(t)
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	title := page.Locator("h1 input")
 
-	rename := func(name, wantSelector string) {
+	// The server's answer swaps in a title whose default is the stored name.
+	settled := func(step, want string) {
 		t.Helper()
-		must(t, page.Locator(".rename [name=name]").Fill(name))
-		must(t, page.Locator(".rename button").Click())
-		if err := page.Locator(wantSelector).WaitFor(); err != nil {
-			t.Fatalf("rename to %q: %s never showed: %v", name, wantSelector, err)
+		_, err := page.WaitForFunction(`want => {
+			const title = document.querySelector("h1 input");
+			return !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				title.defaultValue === want && title.value === want;
+		}`, want)
+		if err != nil {
+			t.Fatalf("%s: title never became %q: %v", step, want, err)
+		}
+		got, err := st.Playlist(context.Background(), userID, playlist)
+		must(t, err)
+		if got.Name != want {
+			t.Fatalf("%s: stored %q, want %q", step, got.Name, want)
 		}
 	}
-	rename("metal", `h1:text-is("metal")`)
+
+	must(t, title.Fill("metal"))
+	must(t, title.Press("Enter"))
+	settled("enter", "metal")
+
+	must(t, title.Fill("samba"))
+	must(t, title.Blur())
+	settled("leaving the field", "samba")
+
+	must(t, title.Fill("discarded"))
+	must(t, title.Press("Escape"))
+	settled("escape", "samba")
+
+	must(t, title.Fill("   "))
+	must(t, title.Press("Enter"))
 	// htmx drops error responses unless told otherwise.
-	rename("   ", `[role=alert]:text-is("Dê um nome à playlist.")`)
+	if err := page.Locator(`[role=alert]:text-is("Dê um nome à playlist.")`).WaitFor(); err != nil {
+		t.Fatalf("blank name: error never showed: %v", err)
+	}
+	settled("blank name", "samba")
 }
 
 func newPage(t *testing.T, baseURL string) playwright.Page {

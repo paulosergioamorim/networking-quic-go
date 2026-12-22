@@ -381,7 +381,7 @@ func TestRenamePlaylist(t *testing.T) {
 		wantBody string
 		wantName string
 	}{
-		{"owner", ana, path, "  Metal ", http.StatusOK, "<h1>Metal</h1>", "Metal"},
+		{"owner", ana, path, "  Metal ", http.StatusOK, `value="Metal"`, "Metal"},
 		{"blank", ana, path, "   ", http.StatusUnprocessableEntity, "Dê um nome à playlist.", "Metal"},
 		{"another user", bia, path, "Samba", http.StatusNotFound, "", "Metal"},
 		{"another user, blank", bia, path, "", http.StatusNotFound, "", "Metal"},

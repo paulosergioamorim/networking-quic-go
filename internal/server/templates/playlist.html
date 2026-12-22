@@ -13,13 +13,11 @@
 	{{- template "sidebar" "playlists"}}
 	<main id="content" class="stage">
 		<header class="stage-header">
-			<h1>{{.Name}}</h1>
+			<h1>
+				<input class="title-input" name="name" value="{{.Name}}" aria-label="Nome da playlist" title="Clique para renomear" autocomplete="off" hx-put="/playlists/{{.ID}}" hx-trigger="change" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
+			</h1>
 			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>
 		</header>
-		<form class="new-playlist rename" hx-put="/playlists/{{.ID}}" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
-			<label>Nome <input name="name" value="{{.Name}}" required></label>
-			<button class="btn-secondary">Renomear</button>
-		</form>
 		<button class="row-action delete-playlist" hx-delete="/playlists/{{.ID}}" hx-confirm="Apagar a playlist “{{.Name}}”?" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-replace-url="/playlists">Apagar playlist</button>
 		{{with .Error}}
 			<p class="form-error" role="alert">{{.}}</p>
