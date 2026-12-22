@@ -84,6 +84,18 @@ code {
 	background: var(--wing);
 }
 
+.logout button {
+	padding: 0.5rem 0.75rem;
+	border: 0;
+	font: inherit;
+	font-weight: 600;
+	color: var(--smoke);
+	background: none;
+	cursor: pointer;
+}
+
+.logout button:hover { color: var(--chalk); }
+
 .stage {
 	min-width: 0;
 	padding: clamp(1.5rem, 4vw, 3rem);
@@ -350,6 +362,8 @@ code {
 	.wordmark { margin: 0; }
 
 	.nav { display: flex; }
+
+	.logout { margin-left: auto; }
 
 	.playbar {
 		grid-template-columns: 1fr;

@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +45,16 @@ func TestLogoutEndsSession(t *testing.T) {
 	// The token must be dead on the server too, not only forgotten by the browser.
 	if rec := do(http.MethodGet, "/"); rec.Code != http.StatusSeeOther {
 		t.Fatalf("GET / with the old cookie: got %d, want 303", rec.Code)
+	}
+}
+
+func TestCatalogOffersLogout(t *testing.T) {
+	h := withSession(t, newSite(t))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if want := `<form method="post" action="/logout"`; !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("catalog has no %q: %s", want, rec.Body.String())
 	}
 }
