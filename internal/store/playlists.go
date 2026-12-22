@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+
+	"github.com/ncruces/go-sqlite3"
 )
 
 type Playlist struct {
@@ -118,6 +120,49 @@ func (s *Store) DeletePlaylist(ctx context.Context, userID, id int64) error {
 	}
 	if n == 0 {
 		return fmt.Errorf("delete playlist %d: %w", id, ErrNotFound)
+	}
+	return nil
+}
+
+// RemoveFromPlaylist removes the track at position from playlist playlistID of
+// userID, keeping positions contiguous. It returns ErrNotFound if there is no
+// such track or the playlist is not the user's.
+func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64, position int) error {
+	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
+		tx, err := c.BeginImmediate()
+		if err != nil {
+			return err
+		}
+		defer tx.End(&err)
+
+		found, err := queryRow(c, `
+			SELECT 1 FROM playlist_songs ps JOIN playlists p ON p.id = ps.playlist_id
+			WHERE p.id = ? AND p.user_id = ? AND ps.position = ?`,
+			func(*sqlite3.Stmt) {}, playlistID, userID, position)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrNotFound
+		}
+		// Songs move back and the last row goes, so no position is rewritten and
+		// the primary key cannot collide halfway through.
+		err = exec(c, `
+			UPDATE playlist_songs AS ps SET song_id = next.song_id
+			FROM playlist_songs AS next
+			WHERE ps.playlist_id = ? AND ps.position >= ?
+				AND next.playlist_id = ps.playlist_id AND next.position = ps.position + 1`,
+			playlistID, position)
+		if err != nil {
+			return err
+		}
+		return exec(c, `
+			DELETE FROM playlist_songs WHERE playlist_id = ?1
+				AND position = (SELECT MAX(position) FROM playlist_songs WHERE playlist_id = ?1)`,
+			playlistID)
+	})
+	if err != nil {
+		return fmt.Errorf("remove track %d of playlist %d: %w", position, playlistID, err)
 	}
 	return nil
 }

@@ -176,3 +176,63 @@ func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 		t.Errorf("PlaylistSongs of a new playlist: got %+v, err %v; want none", songs, err)
 	}
 }
+
+func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, ana, "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"a", "b", "c", "d"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, ana, playlist, song); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func() string {
+		t.Helper()
+		songs, err := st.PlaylistSongs(ctx, ana, playlist)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, song := range songs {
+			b.WriteString(song.Title)
+		}
+		return b.String()
+	}
+
+	steps := []struct {
+		name     string
+		userID   int64
+		position int
+		wantErr  error
+		want     string
+	}{
+		{"another user", bia, 1, store.ErrNotFound, "abcd"},
+		{"negative position", ana, -1, store.ErrNotFound, "abcd"},
+		{"past the end", ana, 4, store.ErrNotFound, "abcd"},
+		{"middle", ana, 1, nil, "acd"},
+		// Only works if the previous removal left no hole at position 1.
+		{"same position again", ana, 1, nil, "ad"},
+		{"last", ana, 1, nil, "a"},
+		{"only one left", ana, 0, nil, ""},
+	}
+	for _, step := range steps {
+		err := st.RemoveFromPlaylist(ctx, step.userID, playlist, step.position)
+		if !errors.Is(err, step.wantErr) {
+			t.Errorf("%s: got err %v, want %v", step.name, err, step.wantErr)
+		}
+		if got := titles(); got != step.want {
+			t.Errorf("%s: got %q, want %q", step.name, got, step.want)
+		}
+	}
+}

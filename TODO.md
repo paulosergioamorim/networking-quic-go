@@ -73,7 +73,7 @@ semáforo), sessões no `store`.
 - [x] Apagar a playlist apaga suas faixas
 - [ ] Playlist de outro usuário → `404` (não vaza que existe)
 - [x] Adicionar música vai para o fim (só na própria playlist)
-- [ ] Remover música fecha o buraco nas posições
+- [x] Remover música fecha o buraco nas posições
 - [ ] Reordenar (mover da posição i para j) mantém as posições contíguas
 - [ ] Apagar música do catálogo a tira das playlists (`ON DELETE CASCADE`)
 
