@@ -8,7 +8,8 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
-// static holds htmx 2.0.11 (htmx.org on npm), vendored so the page needs no CDN.
+// static holds htmx 2.0.11 (htmx.org on npm) and SortableJS 1.15.7 (sortablejs),
+// vendored so the pages need no CDN.
 //
 //go:embed static
 var staticFS embed.FS

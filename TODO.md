@@ -77,7 +77,7 @@ semáforo), sessões no `store`.
 - [x] Adicionar uma música do catálogo à playlist
 - [x] Remover uma faixa
 - [x] Mover uma faixa (rota)
-- [ ] Arrastar uma faixa na página da playlist (SortableJS)
+- [x] Arrastar uma faixa na página da playlist (SortableJS)
 - [ ] Renomear a playlist
 - [ ] Apagar a playlist
 - [x] Adicionar música vai para o fim (só na própria playlist)

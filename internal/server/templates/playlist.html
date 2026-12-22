@@ -6,6 +6,8 @@
 	<title>{{.Name}}</title>
 	<link rel="stylesheet" href="/static/app.css">
 	<script src="/static/htmx.min.js"></script>
+	<script src="/static/sortable.min.js"></script>
+	<script src="/static/playlist.js"></script>
 </head>
 <body class="app">
 	{{- template "sidebar" "playlists"}}
@@ -24,10 +26,10 @@
 						<th scope="col" class="col-actions" aria-label="Ações"></th>
 					</tr>
 				</thead>
-				<tbody>
+				<tbody data-playlist="{{.ID}}">
 					{{range $i, $s := .Songs}}
 						<tr>
-							<td class="col-num">{{inc $i}}</td>
+							<td class="col-num"><span class="drag-handle" title="Arraste para reordenar" aria-hidden="true">⠿</span> {{inc $i}}</td>
 							<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
 							<td class="col-time">{{duration .Duration}}</td>
 							<td class="col-actions">

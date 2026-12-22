@@ -1,0 +1,145 @@
+//go:build e2e
+
+// Package e2e drives the site in a real browser. It needs Playwright's Chromium:
+//
+//	go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chromium
+//	go test -tags e2e ./e2e
+package e2e
+
+import (
+	"context"
+	"fmt"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mxschmitt/playwright-go"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+)
+
+func TestDragTrack(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	// The page's behaviour is under test, not the transport: HTTP/3 has its own tests.
+	srv := httptest.NewTLSServer(server.New(st))
+	t.Cleanup(srv.Close)
+
+	page := newPage(t, srv.URL)
+	must(t, goTo(page, "/login"))
+	form := page.Locator(`form[action="/register"]`)
+	must(t, form.Locator(`[name=username]`).Fill("ana"))
+	must(t, form.Locator(`[name=password]`).Fill("correct horse battery"))
+	must(t, form.Locator("button").Click())
+	must(t, page.WaitForURL(srv.URL+"/"))
+
+	userID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, userID, "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, userID, playlist, song); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	// Lost if the page reloads or the player is replaced.
+	_, err = page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
+	must(t, err)
+
+	handles := page.Locator(".drag-handle")
+	titles := page.Locator(".track-title")
+	drag := func(from, to int) {
+		t.Helper()
+		_, err := page.ExpectResponse("**/move", func() error {
+			return handles.Nth(from).DragTo(page.Locator("tbody tr").Nth(to))
+		})
+		must(t, err)
+	}
+	wantTitles := func(step string, want ...string) {
+		t.Helper()
+		// The swap follows the response, so give the page a moment to settle.
+		_, err := page.WaitForFunction(
+			`want => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join() === want`,
+			strings.Join(want, ","))
+		if err != nil {
+			got, _ := titles.AllTextContents()
+			t.Fatalf("%s: got %v, want %v", step, got, want)
+		}
+		songs, err := st.PlaylistSongs(ctx, userID, playlist)
+		must(t, err)
+		var stored []string
+		for _, song := range songs {
+			stored = append(stored, song.Title)
+		}
+		if !slices.Equal(stored, want) {
+			t.Fatalf("%s: stored %v, want %v", step, stored, want)
+		}
+	}
+	mark := func() any {
+		t.Helper()
+		v, err := page.Evaluate(`document.querySelector("#player").dataset.mark`)
+		must(t, err)
+		return v
+	}
+
+	drag(0, 2)
+	wantTitles("first to last", "b", "c", "a")
+	// A second drag only works if the swapped-in list is sortable too.
+	drag(2, 0)
+	wantTitles("last to first", "a", "b", "c")
+	if got := mark(); got != "kept" {
+		t.Errorf("player mark after dragging: got %v, want it untouched", got)
+	}
+
+	// The list on screen now has one track more than the server's.
+	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 2))
+	drag(2, 0)
+	wantTitles("rejected move reloads", "a", "b")
+}
+
+func newPage(t *testing.T, baseURL string) playwright.Page {
+	t.Helper()
+	pw, err := playwright.Run()
+	must(t, err)
+	t.Cleanup(func() { pw.Stop() })
+	browser, err := pw.Chromium.Launch()
+	must(t, err)
+	t.Cleanup(func() { browser.Close() })
+	page, err := browser.NewPage(playwright.BrowserNewPageOptions{
+		BaseURL:           playwright.String(baseURL),
+		IgnoreHttpsErrors: playwright.Bool(true),
+	})
+	must(t, err)
+	page.SetDefaultTimeout(5000)
+	return page
+}
+
+func goTo(page playwright.Page, path string) error {
+	_, err := page.Goto(path)
+	return err
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

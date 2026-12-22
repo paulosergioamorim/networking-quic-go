@@ -292,6 +292,14 @@ code {
 	color: var(--chalk);
 }
 
+.drag-handle {
+	cursor: grab;
+	user-select: none;
+	touch-action: none; /* a finger on the handle drags instead of scrolling */
+}
+
+.sortable-ghost { opacity: 0.4; }
+
 /* Play bar. */
 
 .playbar {
