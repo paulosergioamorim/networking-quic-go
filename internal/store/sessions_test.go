@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -35,5 +36,19 @@ func TestSessionFindsItsUser(t *testing.T) {
 	got, err := st.SessionUser(ctx, token)
 	if err != nil || got != userID {
 		t.Fatalf("SessionUser: got user %d, err %v; want user %d", got, err, userID)
+	}
+}
+
+func TestExpiredSessionNotFound(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+
+	token, err := st.CreateSession(ctx, userID, -time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.SessionUser(ctx, token)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SessionUser of an expired session: got err %v, want ErrNotFound", err)
 	}
 }
