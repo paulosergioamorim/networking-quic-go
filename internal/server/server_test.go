@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,6 +111,44 @@ func TestAudioNotFound(t *testing.T) {
 				t.Fatalf("GET %s: got %d, want 404", tt.path, rec.Code)
 			}
 		})
+	}
+}
+
+func TestCatalogListsSongs(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	songs := []store.Song{
+		{Title: "First Song", Artist: "Some Band", Duration: 3*time.Minute + 25*time.Second + 400*time.Millisecond},
+		{Title: "<b>Bold</b> & Co", Artist: "Other", Duration: 61 * time.Second},
+	}
+	for i, song := range songs {
+		song.Mime = "audio/mpeg"
+		audio := fmt.Sprintf("audio %d", i) // distinct, or the store would deduplicate them
+		if _, _, err := st.AddSong(context.Background(), song, strings.NewReader(audio), int64(len(audio))); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	server.New(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("GET /: got %d %q, want 200 text/html", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"First Song", "Some Band", "3:25",
+		"&lt;b&gt;Bold&lt;/b&gt; &amp; Co", "Other", "1:01",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET / body lacks %q", want)
+		}
+	}
+	if strings.Contains(body, "<b>Bold</b>") {
+		t.Error("GET / body has an unescaped title")
 	}
 }
 

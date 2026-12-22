@@ -1,7 +1,11 @@
 package server
 
 import (
+	"bytes"
+	"embed"
 	"errors"
+	"fmt"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,8 +15,23 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+//go:embed templates
+var templateFS embed.FS
+
+var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"duration": formatDuration,
+}).ParseFS(templateFS, "templates/*.html"))
+
 func New(st *store.Store) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		songs, err := st.Songs(r.Context())
+		if err != nil {
+			serverError(w, "list songs", err)
+			return
+		}
+		render(w, "catalog.html", songs)
+	})
 	mux.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 		if err != nil {
@@ -29,9 +48,31 @@ func New(st *store.Store) http.Handler {
 			return
 		}
 		if err != nil {
-			slog.Error("serve audio", "err", err)
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			serverError(w, "serve audio", err)
 		}
 	})
 	return mux
+}
+
+// render executes the named template into a buffer first, so a failing
+// template yields a clean 500 instead of a half-written page.
+func render(w http.ResponseWriter, name string, data any) {
+	var buf bytes.Buffer
+	if err := templates.ExecuteTemplate(&buf, name, data); err != nil {
+		serverError(w, "render "+name, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	buf.WriteTo(w)
+}
+
+func serverError(w http.ResponseWriter, msg string, err error) {
+	slog.Error(msg, "err", err)
+	http.Error(w, "internal error", http.StatusInternalServerError)
+}
+
+// formatDuration renders d as m:ss, truncating partial seconds.
+func formatDuration(d time.Duration) string {
+	secs := int(d / time.Second)
+	return fmt.Sprintf("%d:%02d", secs/60, secs%60)
 }
