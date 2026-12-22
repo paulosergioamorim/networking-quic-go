@@ -169,6 +169,22 @@ func (s *Store) raw(ctx context.Context, fn func(*sqlite3.Conn) error) error {
 	})
 }
 
+// Song returns song id, or ErrNotFound.
+func (s *Store) Song(ctx context.Context, id int64) (Song, error) {
+	song := Song{ID: id}
+	var durationMs int64
+	err := s.db.QueryRowContext(ctx, `SELECT title, artist, duration_ms, mime FROM songs WHERE id = ?`, id).
+		Scan(&song.Title, &song.Artist, &durationMs, &song.Mime)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Song{}, fmt.Errorf("song %d: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return Song{}, fmt.Errorf("song %d: %w", id, err)
+	}
+	song.Duration = time.Duration(durationMs) * time.Millisecond
+	return song, nil
+}
+
 // Songs lists the catalog in insertion order.
 func (s *Store) Songs(ctx context.Context) ([]Song, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, artist, duration_ms, mime FROM songs ORDER BY id`)

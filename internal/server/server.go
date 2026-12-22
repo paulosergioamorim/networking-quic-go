@@ -38,13 +38,30 @@ func New(st *store.Store) http.Handler {
 		}
 		render(w, "catalog.html", songs)
 	})
-	mux.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
-		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		if err != nil {
+	mux.HandleFunc("GET /player/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		err = st.WithAudio(r.Context(), id, func(mime string, audio io.ReadSeeker) error {
+		song, err := st.Song(r.Context(), id)
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			serverError(w, "player", err)
+			return
+		}
+		render(w, "player.html", song)
+	})
+	mux.HandleFunc("GET /songs/{id}/audio", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		err := st.WithAudio(r.Context(), id, func(mime string, audio io.ReadSeeker) error {
 			w.Header().Set("Content-Type", mime)
 			http.ServeContent(w, r, "", time.Time{}, audio)
 			return nil
@@ -70,6 +87,12 @@ func render(w http.ResponseWriter, name string, data any) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	buf.WriteTo(w)
+}
+
+// pathID parses the {id} path wildcard as a song id.
+func pathID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil
 }
 
 func serverError(w http.ResponseWriter, msg string, err error) {

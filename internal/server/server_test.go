@@ -193,6 +193,32 @@ func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
 	}
 }
 
+func TestPlayerFragment(t *testing.T) {
+	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := server.New(st)
+
+	tests := []struct {
+		name     string
+		path     string
+		wantCode int
+		wantBody string
+	}{
+		{"known song", fmt.Sprintf("/player/%d", id), http.StatusOK,
+			fmt.Sprintf(`<audio id="player" src="/songs/%d/audio" controls autoplay></audio>`, id)},
+		{"unknown song", fmt.Sprintf("/player/%d", id+1), http.StatusNotFound, ""},
+		{"non-numeric id", "/player/abc", http.StatusNotFound, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if rec.Code != tt.wantCode || !strings.Contains(rec.Body.String(), tt.wantBody) {
+				t.Fatalf("GET %s: got %d %q, want %d containing %q", tt.path, rec.Code, rec.Body.String(), tt.wantCode, tt.wantBody)
+			}
+		})
+	}
+}
+
 // storeWithSong opens a fresh store holding a single song with the given audio.
 func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 	t.Helper()
