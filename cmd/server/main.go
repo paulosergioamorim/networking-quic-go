@@ -20,11 +20,19 @@ import (
 //
 //	server [-addr :8443] [-db music.db] [-cert cert.pem] [-key key.pem]
 //	server import [-db music.db] <dir>
+//	server admin [-db music.db] grant|revoke <username>
 func main() {
+	var command string
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
 	var err error
-	if len(os.Args) > 1 && os.Args[1] == "import" {
+	switch command {
+	case "import":
 		err = runImport(os.Args[2:])
-	} else {
+	case "admin":
+		err = runAdmin(os.Args[2:])
+	default:
 		err = runServe(os.Args[1:])
 	}
 	if err != nil {
@@ -52,6 +60,19 @@ func runImport(args []string) error {
 	}
 	slog.Info("import done", "added", report.Added, "existing", report.Existing, "skipped", len(report.Skipped))
 	return err
+}
+
+func runAdmin(args []string) error {
+	fs := flag.NewFlagSet("admin", flag.ExitOnError)
+	dbPath := fs.String("db", "music.db", "SQLite database file")
+	fs.Parse(args)
+
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	return st.SetAdmin(context.Background(), fs.Arg(1), fs.Arg(0) == "grant")
 }
 
 func runServe(args []string) error {
