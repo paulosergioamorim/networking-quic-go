@@ -126,8 +126,22 @@ go run ./cmd/server
 | `-db` | `music.db` | Arquivo SQLite (também aceito por `import`) |
 | `-cert` | `cert.pem` | Certificado TLS |
 | `-key` | `key.pem` | Chave privada TLS |
+| `-keylog` | (desligado) | Grava os segredos TLS neste arquivo, para o Wireshark decifrar o tráfego. **Só em desenvolvimento**: com o arquivo, qualquer um decifra as conexões |
 
 Ctrl-C encerra o servidor de forma limpa.
+
+### Inspecionar o tráfego QUIC no Wireshark
+
+O QUIC cifra até os cabeçalhos dos pacotes. Para enxergar os frames, grave as chaves e
+indique o arquivo ao Wireshark, em Preferências → Protocols → TLS → "(Pre)-Master-Secret
+log filename":
+
+```sh
+go run ./cmd/server -keylog /tmp/keys.log
+# em outro terminal:
+tshark -i lo -f "udp port 8443" -w /tmp/quic.pcapng
+tshark -r /tmp/quic.pcapng -o tls.keylog_file:/tmp/keys.log -O http3 -Y http3
+```
 
 ### 4. Cliente web
 
