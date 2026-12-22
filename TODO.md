@@ -40,7 +40,7 @@ semáforo), sessões no `store`.
 
 ### auth
 
-- [ ] `Hash`/`Verify` argon2id: senha certa passa, errada falha, formato PHC esperado
+- [x] `Hash`/`Verify` argon2id: senha certa passa, errada falha, formato PHC esperado
 - [ ] `NeedsRehash` quando os parâmetros salvos estão abaixo dos atuais
 - [ ] Hash malformado → erro, não panic
 - [ ] Semáforo: no máximo N hashes simultâneos
