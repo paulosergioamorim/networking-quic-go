@@ -35,7 +35,14 @@ func (reg *connRegistry) track(ctx context.Context, c *quic.Conn) context.Contex
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	reg.conns = append(reg.conns, t)
+	context.AfterFunc(c.Context(), func() { reg.forget(t) })
 	return context.WithValue(ctx, connKey{}, t)
+}
+
+func (reg *connRegistry) forget(t *trackedConn) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	reg.conns = slices.DeleteFunc(reg.conns, func(c *trackedConn) bool { return c == t })
 }
 
 // provide makes reg reachable from every request h serves, over TCP too: an

@@ -83,3 +83,29 @@ func get(t *testing.T, client *http.Client, url string) (int, string) {
 	}
 	return resp.StatusCode, string(body)
 }
+
+func TestAdminStatsForgetsClosedConnections(t *testing.T) {
+	st := newStore(t)
+	_, udpAddr, pool := serve(t, server.New(st))
+	base := "https://" + udpAddr
+	ana, _ := h3User(t, base, pool, "ana")
+	_, brunoTransport := h3User(t, base, pool, "bruno")
+	if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+		t.Fatal(err)
+	}
+
+	brunoTransport.Close()
+
+	// The server learns of the close from a packet, some time after Close returns.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		_, body := get(t, ana, base+"/admin/stats")
+		if !connectionRow("bruno").MatchString(body) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("GET /admin/stats still lists a closed connection:\n%s", body)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

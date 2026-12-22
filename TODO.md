@@ -118,7 +118,7 @@ semáforo), sessões no `store`.
 ### /admin/stats
 
 - [x] Lista as conexões ativas de todos os usuários; não-admin → `404`
-- [ ] Conexão encerrada sai da lista
+- [x] Conexão encerrada sai da lista
 
 ### conn_samples
 
