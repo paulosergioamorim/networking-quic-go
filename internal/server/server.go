@@ -26,6 +26,7 @@ var staticFS embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"duration": formatDuration,
+	"inc":      func(i int) int { return i + 1 },
 }).ParseFS(templateFS, "templates/*.html"))
 
 func New(st *store.Store) http.Handler {

@@ -2,22 +2,28 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Entrar</title>
+<link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
-<main>
-<h1>Entrar</h1>
-<form method="post" action="/login">
-<label>Usuário <input name="username" required autocomplete="username"></label>
-<label>Senha <input name="password" type="password" required autocomplete="current-password"></label>
-<button>Entrar</button>
+<body class="gate">
+<main class="gate-panel">
+<p class="wordmark">quic fm</p>
+<h1>Entre para ouvir o catálogo.</h1>
+<div class="gate-forms">
+<form method="post" action="/login" class="gate-form">
+<h2>Entrar</h2>
+<label>Usuário<input name="username" required autocomplete="username"></label>
+<label>Senha<input name="password" type="password" required autocomplete="current-password"></label>
+<button class="btn-primary">Entrar</button>
 </form>
+<form method="post" action="/register" class="gate-form">
 <h2>Criar conta</h2>
-<form method="post" action="/register">
-<label>Usuário <input name="username" required autocomplete="username"></label>
-<label>Senha <input name="password" type="password" required autocomplete="new-password"></label>
-<button>Cadastrar</button>
+<label>Usuário<input name="username" required autocomplete="username"></label>
+<label>Senha<input name="password" type="password" required autocomplete="new-password"></label>
+<button class="btn-secondary">Criar conta</button>
 </form>
+</div>
 </main>
 </body>
 </html>

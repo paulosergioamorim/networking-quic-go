@@ -273,6 +273,39 @@ func TestPlayerFragment(t *testing.T) {
 	}
 }
 
+func TestPlayerShowsNowPlaying(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	audio := "ID3\x04fake mp3 bytes"
+	id, _, err := st.AddSong(context.Background(),
+		store.Song{Title: "Clube da Esquina", Artist: "Milton Nascimento", Mime: "audio/mpeg"},
+		strings.NewReader(audio), int64(len(audio)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := withSession(t, server.New(st))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if !strings.Contains(rec.Body.String(), `<div id="now-playing"`) {
+		t.Fatal("GET / has no #now-playing region for the player to update")
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player/%d", id), nil))
+	body := rec.Body.String()
+	// htmx swaps an element marked hx-swap-oob into the element of the same id,
+	// outside the request's target.
+	for _, want := range []string{`<div id="now-playing" hx-swap-oob="true"`, "Clube da Esquina", "Milton Nascimento"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET /player/%d body lacks %q:\n%s", id, want, body)
+		}
+	}
+}
+
 func TestServeWritesTLSKeyLog(t *testing.T) {
 	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	var keyLog syncBuffer

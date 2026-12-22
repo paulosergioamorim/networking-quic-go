@@ -1,1 +1,5 @@
 <audio id="player" src="/songs/{{.ID}}/audio" controls autoplay></audio>
+<div id="now-playing" hx-swap-oob="true" class="now-playing">
+<strong class="now-title">{{.Title}}</strong>
+<span class="now-artist">{{.Artist}}</span>
+</div>
