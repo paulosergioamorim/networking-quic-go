@@ -199,6 +199,56 @@ func TestRenamePlaylist(t *testing.T) {
 	settled("blank name", "samba")
 }
 
+func TestAdminEditsCatalog(t *testing.T) {
+	st, page, _, _ := signedIn(t)
+	ctx := context.Background()
+	must(t, st.SetAdmin(ctx, "ana", true))
+	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+	must(t, goTo(page, "/"))
+	title := page.Locator(`.tracks [name=title]`)
+	artist := page.Locator(`.tracks [name=artist]`)
+
+	// save runs act, which must send a PATCH, and waits for the answer.
+	save := func(act func() error) {
+		t.Helper()
+		_, err := page.ExpectResponse("**/admin/songs/*", act)
+		must(t, err)
+	}
+	wantSong := func(step, wantTitle, wantArtist string) {
+		t.Helper()
+		// The fields settle just after the response.
+		_, err := page.WaitForFunction(`want => ["title", "artist"].every((name, i) => {
+			const field = document.querySelector(".tracks [name=" + name + "]");
+			return field.value === want[i] && field.defaultValue === want[i];
+		})`, []any{wantTitle, wantArtist})
+		if err != nil {
+			t.Fatalf("%s: fields never showed %q by %q: %v", step, wantTitle, wantArtist, err)
+		}
+		song, err := st.Song(ctx, id)
+		must(t, err)
+		if song.Title != wantTitle || song.Artist != wantArtist {
+			t.Fatalf("%s: stored %q by %q, want %q by %q", step, song.Title, song.Artist, wantTitle, wantArtist)
+		}
+	}
+
+	must(t, title.Fill(" Aquarela "))
+	save(func() error { return title.Press("Enter") })
+	wantSong("enter", "Aquarela", "desconhecido")
+
+	must(t, artist.Fill("Toquinho"))
+	save(func() error { return artist.Blur() })
+	wantSong("leaving the field", "Aquarela", "Toquinho")
+
+	must(t, artist.Fill("discarded"))
+	must(t, artist.Press("Escape"))
+	wantSong("escape", "Aquarela", "Toquinho")
+
+	must(t, title.Fill("   "))
+	save(func() error { return title.Press("Enter") })
+	wantSong("blank title is refused", "Aquarela", "Toquinho")
+}
+
 func newPage(t *testing.T, baseURL string) playwright.Page {
 	t.Helper()
 	pw, err := playwright.Run()

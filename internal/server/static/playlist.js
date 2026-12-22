@@ -19,18 +19,6 @@ htmx.onLoad((root) => {
 	}
 });
 
-// Enter saves the title by leaving the field, and Escape puts the old name back.
-document.addEventListener("keydown", (event) => {
-	const title = event.target;
-	if (!title.matches(".title-input") || (event.key !== "Enter" && event.key !== "Escape")) {
-		return;
-	}
-	if (event.key === "Escape") {
-		title.value = title.defaultValue;
-	}
-	title.blur();
-});
-
 // htmx drops error responses; a 422 is the page again, with what was wrong.
 document.addEventListener("htmx:beforeSwap", (event) => {
 	if (event.detail.xhr.status === 422) {

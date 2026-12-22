@@ -20,6 +20,7 @@ func addCatalogRoutes(mux *http.ServeMux, st *store.Store) {
 type catalogPage struct {
 	Songs     []store.Song
 	Playlists []store.Playlist // of the user, to add songs to
+	Admin     bool             // may edit titles and artists
 }
 
 func catalog(st *store.Store) http.HandlerFunc {
@@ -34,7 +35,12 @@ func catalog(st *store.Store) http.HandlerFunc {
 			serverError(w, "list playlists", err)
 			return
 		}
-		render(w, "catalog.html", catalogPage{Songs: songs, Playlists: playlists})
+		admin, err := st.IsAdmin(r.Context(), sessionUserID(r))
+		if err != nil {
+			serverError(w, "catalog", err)
+			return
+		}
+		render(w, "catalog.html", catalogPage{Songs: songs, Playlists: playlists, Admin: admin})
 	}
 }
 

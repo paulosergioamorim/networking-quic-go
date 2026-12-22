@@ -95,3 +95,33 @@ func TestAdminUpdatesSong(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogEditingOfferedToAdminsOnly(t *testing.T) {
+	st := newStore(t)
+	h := server.New(st)
+	admin := register(h, "ana", "correct horse battery").Result().Cookies()[0]
+	user := register(h, "bia", "correct horse battery").Result().Cookies()[0]
+	ctx := context.Background()
+	if err := st.SetAdmin(ctx, "ana", true); err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := func(cookie *http.Cookie) string {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	edit := fmt.Sprintf(`hx-patch="/admin/songs/%d"`, id)
+
+	if page := catalog(admin); strings.Count(page, edit) != 2 {
+		t.Errorf("admin's catalog: want title and artist editable, got %q", page)
+	}
+	if page := catalog(user); strings.Contains(page, "hx-patch") {
+		t.Errorf("user's catalog offers editing: %q", page)
+	}
+}

@@ -88,6 +88,7 @@ semáforo), sessões no `store`.
 ### Admin
 
 - [x] `PATCH /admin/songs/{id}`: só o admin altera título e artista
+- [x] O admin edita título e artista direto no catálogo
 
 ### Reprodução em sequência
 
