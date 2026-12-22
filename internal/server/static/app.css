@@ -305,6 +305,7 @@ code {
 }
 
 .gate-form input:hover { border-color: var(--smoke); }
+.form-error { margin: 0; color: #ff8a7a; font-size: .875rem; }
 
 .btn-primary,
 .btn-secondary {

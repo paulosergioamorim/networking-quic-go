@@ -49,3 +49,23 @@ func TestRegisterLogsIn(t *testing.T) {
 		t.Fatalf("GET / with the cookie from register: got %d, want 200", catalog.Code)
 	}
 }
+
+// wantFormError checks that rec is the login page again, showing msg.
+func wantFormError(t *testing.T, rec *httptest.ResponseRecorder, code int, msg string) {
+	t.Helper()
+	body := rec.Body.String()
+	if rec.Code != code || !strings.Contains(body, `action="/register"`) || !strings.Contains(body, msg) {
+		t.Fatalf("got %d %q, want %d with the register form and %q", rec.Code, body, code, msg)
+	}
+	if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+		t.Fatalf("got cookies %v, want none", cookies)
+	}
+}
+
+func TestRegisterTakenUsername(t *testing.T) {
+	h := newSite(t)
+	register(h, "ana", "correct horse battery")
+
+	rec := register(h, "ana", "another long password")
+	wantFormError(t, rec, http.StatusConflict, "Esse usuário já existe.")
+}

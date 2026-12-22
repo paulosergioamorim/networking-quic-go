@@ -34,6 +34,10 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			return
 		}
 		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
+		if errors.Is(err, store.ErrUsernameTaken) {
+			renderStatus(w, http.StatusConflict, "login.html", "Esse usuário já existe.")
+			return
+		}
 		if err != nil {
 			serverError(w, "register", err)
 			return
