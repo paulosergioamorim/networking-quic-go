@@ -161,13 +161,22 @@ func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userI
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+type userIDKey struct{}
+
+// sessionUserID returns the user that requireSession identified.
+func sessionUserID(r *http.Request) int64 {
+	id, _ := r.Context().Value(userIDKey{}).(int64)
+	return id
+}
+
 // requireSession lets through requests carrying a live session cookie and
 // sends the rest to the login page.
 func requireSession(st *store.Store, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var userID int64
 		c, err := r.Cookie(sessionCookie)
 		if err == nil {
-			_, err = st.SessionUser(r.Context(), c.Value)
+			userID, err = st.SessionUser(r.Context(), c.Value)
 		}
 		if errors.Is(err, http.ErrNoCookie) || errors.Is(err, store.ErrNotFound) {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -177,6 +186,6 @@ func requireSession(st *store.Store, h http.Handler) http.Handler {
 			serverError(w, "session", err)
 			return
 		}
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey{}, userID)))
 	})
 }

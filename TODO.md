@@ -60,7 +60,7 @@ semáforo), sessões no `store`.
 - [x] Login refaz o hash quando os parâmetros mudaram
 - [x] Cookie `HttpOnly`, `Secure`, `SameSite=Lax`; logout invalida a sessão
 - [x] `/login` e `/register` acima do limite → `429` (10/min por IP, 5/min por usuário)
-- [ ] `/admin/*`: não-admin → `404`, admin → `200` (rota mínima, só o middleware)
+- [x] `/admin/*`: não-admin → `404`, admin → `200` (rota mínima, só o middleware)
 
 ### CLI
 

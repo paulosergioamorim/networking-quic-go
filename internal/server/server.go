@@ -38,6 +38,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
 	addLogoutRoute(protected, st)
+	addAdminRoutes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
 	return public
