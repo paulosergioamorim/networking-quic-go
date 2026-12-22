@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+{{- template "head" "Conexão"}}
+<body class="app">
+	{{- template "sidebar" "stats"}}
+	<main id="content" class="stage" hx-history-elt>
+		<header class="stage-header">
+			<h1>Conexão</h1>
+		</header>
+		{{if .RTT}}
+			<dl>
+				<dt>RTT</dt>
+				<dd>{{.RTT}}</dd>
+			</dl>
+		{{end}}
+	</main>
+	{{- template "playbar"}}
+</body>
+</html>

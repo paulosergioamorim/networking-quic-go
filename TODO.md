@@ -106,7 +106,7 @@ semáforo), sessões no `store`.
 
 ### Tracer bullet
 
-- [ ] `GET /stats` sobre HTTP/3 mostra o RTT da própria conexão (`ConnContext` → `ConnectionStats()`)
+- [x] `GET /stats` sobre HTTP/3 mostra o RTT da própria conexão (`ConnContext` → `ConnectionStats()`)
 
 ### /stats
 

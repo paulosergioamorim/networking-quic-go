@@ -19,8 +19,9 @@ import (
 func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler) error {
 	h = logAccess(h)
 	h3 := &http3.Server{
-		Handler:   h,
-		TLSConfig: http3.ConfigureTLSConfig(tlsConf),
+		Handler:     h,
+		TLSConfig:   http3.ConfigureTLSConfig(tlsConf),
+		ConnContext: withQUICConn,
 		// Writes one qlog file per connection when QLOGDIR is set; a no-op otherwise.
 		QUICConfig: &quic.Config{Tracer: qlog.DefaultConnectionTracer},
 	}
