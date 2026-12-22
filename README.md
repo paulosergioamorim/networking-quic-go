@@ -97,6 +97,12 @@ por padrão. O `.gitignore` já os exclui.
 > Sem isso, o navegador até abre a página por HTTP/2 se você aceitar o aviso de
 > segurança, mas nunca usa HTTP/3: o QUIC não aceita exceções de certificado.
 
+> **Firefox:** mesmo confiando no certificado, ele não usa HTTP/3 quando a autoridade foi
+> instalada localmente, como a do `mkcert`. Em `about:config`, mude
+> `network.http.http3.disable_when_third_party_roots_found` para `false` e reinicie o
+> navegador. A mudança vale para qualquer autoridade instalada no perfil; se preferir,
+> use um perfil só para desenvolvimento.
+
 ### 2. Importar músicas
 
 ```sh
