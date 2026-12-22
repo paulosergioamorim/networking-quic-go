@@ -12,15 +12,18 @@
 	<main id="content" class="stage">
 		<header class="stage-header">
 			<h1>Playlists</h1>
-			<p class="stage-meta">{{len .}} {{if eq (len .) 1}}playlist{{else}}playlists{{end}}</p>
+			<p class="stage-meta">{{len .Playlists}} {{if eq (len .Playlists) 1}}playlist{{else}}playlists{{end}}</p>
 		</header>
 		<form method="post" action="/playlists" class="new-playlist">
 			<label>Nova playlist <input name="name" required></label>
 			<button class="btn-primary">Criar</button>
 		</form>
-		{{if .}}
+		{{with .Error}}
+			<p class="form-error" role="alert">{{.}}</p>
+		{{end}}
+		{{if .Playlists}}
 			<ul class="playlists">
-				{{range .}}
+				{{range .Playlists}}
 					<li>{{.Name}}</li>
 				{{end}}
 			</ul>
