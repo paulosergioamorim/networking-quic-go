@@ -16,7 +16,7 @@ Cada mudança é um ciclo TDD **red → green → refactor** sobre **um** compor
    antes do próximo ciclo.
 
 Cada ciclo validado vira um commit pequeno, de um comportamento só, com mensagem que
-diz qual comportamento passou a existir.
+diz qual comportamento passou a existir. Sem `Co-Authored-By` nem outra atribuição a IA.
 
 Comece cada fase por uma **tracer bullet**: o caminho mais fino de ponta a ponta
 (requisição HTTP/3 → handler → SQLite → resposta) funcionando, e só então engrosse.
