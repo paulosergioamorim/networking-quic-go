@@ -38,3 +38,35 @@ func TestAddConnSample(t *testing.T) {
 		t.Fatalf("ConnSamples: got %+v, err %v; want %+v", got, err, want)
 	}
 }
+
+func TestDeleteConnSamplesBefore(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+	cutoff := time.Unix(1_800_000_000, 0)
+	for id, at := range map[string]time.Time{
+		"older":  cutoff.Add(-time.Second),
+		"cutoff": cutoff,
+		"newer":  cutoff.Add(time.Second),
+	} {
+		if err := st.AddConnSample(ctx, store.ConnSample{ConnID: id, UserID: userID, Time: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := st.DeleteConnSamplesBefore(ctx, cutoff); err != nil {
+		t.Fatal(err)
+	}
+
+	samples, err := st.ConnSamples(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, s := range samples {
+		left = append(left, s.ConnID)
+	}
+	slices.Sort(left)
+	if want := []string{"cutoff", "newer"}; !slices.Equal(left, want) {
+		t.Fatalf("samples left: %v, want %v", left, want)
+	}
+}

@@ -63,3 +63,11 @@ func (s *Store) ConnSamples(ctx context.Context) ([]ConnSample, error) {
 	}
 	return samples, nil
 }
+
+// DeleteConnSamplesBefore discards the samples taken before t.
+func (s *Store) DeleteConnSamplesBefore(ctx context.Context, t time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM conn_samples WHERE ts < ?`, t.Unix()); err != nil {
+		return fmt.Errorf("delete samples before %s: %w", t.Format(time.RFC3339), err)
+	}
+	return nil
+}
