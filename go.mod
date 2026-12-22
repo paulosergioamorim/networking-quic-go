@@ -3,6 +3,7 @@ module github.com/paulosergioamorim/networking-quic-go
 go 1.27.5
 
 require (
+	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/ncruces/go-sqlite3 v0.39.0
 	github.com/quic-go/quic-go v0.67.0
 )

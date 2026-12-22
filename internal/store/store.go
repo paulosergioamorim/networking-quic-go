@@ -35,6 +35,7 @@ type Store struct {
 }
 
 type Song struct {
+	ID     int64 // set by the store; ignored by AddSong
 	Title  string
 	Artist string
 	Mime   string
@@ -159,4 +160,25 @@ func (s *Store) raw(ctx context.Context, fn func(*sqlite3.Conn) error) error {
 	return conn.Raw(func(dc any) error {
 		return fn(dc.(driver.Conn).Raw())
 	})
+}
+
+// Songs lists the catalog in insertion order.
+func (s *Store) Songs(ctx context.Context) ([]Song, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, artist, mime FROM songs ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list songs: %w", err)
+	}
+	defer rows.Close()
+	var songs []Song
+	for rows.Next() {
+		var song Song
+		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &song.Mime); err != nil {
+			return nil, fmt.Errorf("list songs: %w", err)
+		}
+		songs = append(songs, song)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list songs: %w", err)
+	}
+	return songs, nil
 }

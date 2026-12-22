@@ -11,23 +11,51 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+// Usage:
+//
+//	server [-addr :8443] [-db music.db] [-cert cert.pem] [-key key.pem]
+//	server import [-db music.db] <dir>
 func main() {
-	if err := run(); err != nil {
+	var err error
+	if len(os.Args) > 1 && os.Args[1] == "import" {
+		err = runImport(os.Args[2:])
+	} else {
+		err = runServe(os.Args[1:])
+	}
+	if err != nil {
 		slog.Error("server", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	addr := flag.String("addr", ":8443", "TCP and UDP address to listen on")
-	dbPath := flag.String("db", "music.db", "SQLite database file")
-	certFile := flag.String("cert", "cert.pem", "TLS certificate (browsers refuse self-signed ones over QUIC; use mkcert)")
-	keyFile := flag.String("key", "key.pem", "TLS private key")
-	flag.Parse()
+func runImport(args []string) error {
+	fs := flag.NewFlagSet("import", flag.ExitOnError)
+	dbPath := fs.String("db", "music.db", "SQLite database file")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: server import [-db music.db] <dir>")
+	}
+
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	return importer.Dir(context.Background(), st, fs.Arg(0))
+}
+
+func runServe(args []string) error {
+	fs := flag.NewFlagSet("server", flag.ExitOnError)
+	addr := fs.String("addr", ":8443", "TCP and UDP address to listen on")
+	dbPath := fs.String("db", "music.db", "SQLite database file")
+	certFile := fs.String("cert", "cert.pem", "TLS certificate (browsers refuse self-signed ones over QUIC; use mkcert)")
+	keyFile := fs.String("key", "key.pem", "TLS private key")
+	fs.Parse(args)
 
 	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
 	if err != nil {
