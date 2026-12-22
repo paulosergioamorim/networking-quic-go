@@ -1,0 +1,39 @@
+package store_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+)
+
+// storeWithUser returns a fresh store holding one user, and that user's id.
+func storeWithUser(t *testing.T) (*store.Store, int64) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	id, err := st.CreateUser(context.Background(), "ana", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, id
+}
+
+func TestSessionFindsItsUser(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+
+	token, err := st.CreateSession(ctx, userID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.SessionUser(ctx, token)
+	if err != nil || got != userID {
+		t.Fatalf("SessionUser: got user %d, err %v; want user %d", got, err, userID)
+	}
+}
