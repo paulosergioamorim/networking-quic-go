@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -70,5 +71,29 @@ func TestLimiter(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLimiterForgetsFullBuckets(t *testing.T) {
+	l := auth.NewLimiter(limit, window)
+	for i := range 1000 {
+		l.Allow(fmt.Sprintf("user%d", i), t0)
+	}
+	// Half a window later: alice's bucket is emptied, and refills only after t0+1.5 window.
+	allowed(l, "alice", t0.Add(window/2), limit)
+	if got := l.Len(); got != 1001 {
+		t.Fatalf("Len after 1001 keys = %d, want 1001", got)
+	}
+
+	// A window after t0 every user%d bucket is full again, so those keys are forgotten.
+	if n := allowed(l, "bob", t0.Add(window), 1); n != 1 {
+		t.Fatalf("bob admitted %d, want 1", n)
+	}
+	if got := l.Len(); got != 2 {
+		t.Fatalf("Len after a window = %d, want 2 (alice and bob)", got)
+	}
+	// alice has regained 1.5 attempts: the sweep must not have reset her bucket.
+	if n := allowed(l, "alice", t0.Add(window), limit); n != 1 {
+		t.Fatalf("alice admitted %d after the sweep, want 1", n)
 	}
 }

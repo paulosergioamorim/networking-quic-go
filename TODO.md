@@ -45,7 +45,7 @@ semáforo), sessões no `store`.
 - [x] Hash malformado → erro, não panic
 - [x] Semáforo: no máximo N hashes simultâneos
 - [x] Rate limit por chave (IP, usuário): estoura → negado; passada a janela, liberado
-- [ ] `Limiter` esquece as chaves com o bucket já cheio (o mapa não cresce sem limite)
+- [x] `Limiter` esquece as chaves com o bucket já cheio (o mapa não cresce sem limite)
 
 ### store
 
