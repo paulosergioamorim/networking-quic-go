@@ -75,3 +75,20 @@ func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	}
 	return nil
 }
+
+// SetAdmin grants or revokes the admin role of username.
+func (s *Store) SetAdmin(ctx context.Context, username string, admin bool) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE users SET is_admin = ? WHERE username = ?`, admin, username); err != nil {
+		return fmt.Errorf("set admin %q: %w", username, err)
+	}
+	return nil
+}
+
+// IsAdmin reports whether the user with userID has the admin role.
+func (s *Store) IsAdmin(ctx context.Context, userID int64) (bool, error) {
+	var admin bool
+	if err := s.db.QueryRowContext(ctx, `SELECT is_admin FROM users WHERE id = ?`, userID).Scan(&admin); err != nil {
+		return false, fmt.Errorf("is admin %d: %w", userID, err)
+	}
+	return admin, nil
+}
