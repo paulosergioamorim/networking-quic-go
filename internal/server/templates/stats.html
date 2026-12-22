@@ -7,10 +7,28 @@
 		<header class="stage-header">
 			<h1>Conexão</h1>
 		</header>
-		{{if .RTT}}
-			<dl>
+		{{with .Conn}}
+			<dl class="metrics">
 				<dt>RTT</dt>
-				<dd>{{.RTT}}</dd>
+				<dd>{{millis .SmoothedRTT}}</dd>
+				<dt>RTT mínimo</dt>
+				<dd>{{millis .MinRTT}}</dd>
+				<dt>Último RTT</dt>
+				<dd>{{millis .LatestRTT}}</dd>
+				<dt>Desvio do RTT</dt>
+				<dd>{{millis .MeanDeviation}}</dd>
+				<dt>Bytes enviados</dt>
+				<dd>{{.BytesSent}}</dd>
+				<dt>Bytes recebidos</dt>
+				<dd>{{.BytesReceived}}</dd>
+				<dt>Bytes perdidos</dt>
+				<dd>{{.BytesLost}}</dd>
+				<dt>Pacotes enviados</dt>
+				<dd>{{.PacketsSent}}</dd>
+				<dt>Pacotes recebidos</dt>
+				<dd>{{.PacketsReceived}}</dd>
+				<dt>Pacotes perdidos</dt>
+				<dd>{{.PacketsLost}}</dd>
 			</dl>
 		{{else}}
 			<p class="empty">Conexão por TCP: o navegador ainda não passou para o HTTP/3, e só as conexões QUIC têm essas métricas.</p>

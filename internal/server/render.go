@@ -16,6 +16,7 @@ var templateFS embed.FS
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"duration": formatDuration,
 	"inc":      func(i int) int { return i + 1 },
+	"millis":   formatMillis,
 }).ParseFS(templateFS, "templates/*.html"))
 
 // render executes the named template into a buffer first, so a failing

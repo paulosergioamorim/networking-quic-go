@@ -50,6 +50,22 @@ func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, m := range []struct{ label, value string }{
+		{"RTT mínimo", `\d+\.\d{2} ms`},
+		{"Último RTT", `\d+\.\d{2} ms`},
+		{"Desvio do RTT", `\d+\.\d{2} ms`},
+		// The handshake alone has moved bytes both ways.
+		{"Bytes enviados", `[1-9]\d*`},
+		{"Bytes recebidos", `[1-9]\d*`},
+		{"Bytes perdidos", `\d+`},
+		{"Pacotes enviados", `[1-9]\d*`},
+		{"Pacotes recebidos", `[1-9]\d*`},
+		{"Pacotes perdidos", `\d+`},
+	} {
+		if !regexp.MustCompile(`<dt>` + m.label + `</dt>\s*<dd>` + m.value + `</dd>`).Match(body) {
+			t.Errorf("GET /stats lacks %q with a value like %s", m.label, m.value)
+		}
+	}
 	// A zero RTT would mean the page did not read it from the connection.
 	rtt := regexp.MustCompile(`<dt>RTT</dt>\s*<dd>(\d+\.\d{2}) ms</dd>`).FindSubmatch(body)
 	if resp.StatusCode != http.StatusOK || rtt == nil || string(rtt[1]) == "0.00" {

@@ -124,6 +124,15 @@ code {
 	color: var(--smoke);
 }
 
+/* Connection statistics. */
+.metrics {
+	display: grid;
+	grid-template-columns: max-content max-content;
+	gap: 0.5rem 2rem;
+}
+.metrics dt { color: var(--smoke); }
+.metrics dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
 /* Track list. */
 
 .tracks {
