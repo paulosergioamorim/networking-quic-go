@@ -13,7 +13,11 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] `Open` reabre um banco existente e encontra os dados de antes
 - [x] `main`: servidor HTTP/3 com fallback TCP (HTTP/2); a resposta TCP anuncia h3 no `Alt-Svc`
 - [x] `server import <dir>` cadastra cada MP3 do diretório (título e artista das tags ID3, senão do nome do arquivo)
-- [ ] `server import` calcula `duration_ms` lendo os frames MP3
+- [x] `mp3.Duration`: CBR MPEG-1, tag ID3v2 no início, padding, MPEG-2 e 2.5
+- [x] `mp3.Duration`: entrada que não é MP3 → `mp3.ErrNotMP3`
+- [ ] `mp3.Duration`: tag ID3v1 no fim do arquivo não é tomada por frame
+- [ ] `mp3.Duration`: último frame truncado não invalida o arquivo
+- [ ] `server import` grava `duration_ms` e `Songs` a devolve
 - [ ] Reimportar o mesmo arquivo não duplica a música (`sha256 UNIQUE`)
 - [ ] Arquivo que não é MP3 é ignorado pelo import, com aviso
 - [ ] `GET /` lista as músicas do catálogo (título, artista, duração)
