@@ -26,7 +26,61 @@ caminho e reordene à vontade. Fases e decisões: `SCOPE.md`.
 - [x] Flag `-keylog <arquivo>` grava os segredos TLS (`tls.Config.KeyLogWriter`)
 - [x] Com `QLOGDIR` definido, cada conexão QUIC gera um arquivo qlog
 
+## v0.2 — contas e playlists
+
+Decisões da fase: catálogo, player e áudio exigem login (sem sessão → `303 /login`);
+`golang.org/x/crypto` vira dependência direta; tabelas novas no mesmo
+`CREATE TABLE IF NOT EXISTS`, sem migrações; CSRF coberto por `SameSite=Lax` e
+mutações só por POST/PUT/DELETE; pacote `internal/auth` (hash, rate limit,
+semáforo), sessões no `store`.
+
+### Tracer bullet
+
+- [ ] `POST /register` → `POST /login` (cookie) → `GET /` sobre HTTP/3 lista o catálogo; sem cookie → `303 /login`
+
+### auth
+
+- [ ] `Hash`/`Verify` argon2id: senha certa passa, errada falha, formato PHC esperado
+- [ ] `NeedsRehash` quando os parâmetros salvos estão abaixo dos atuais
+- [ ] Hash malformado → erro, não panic
+- [ ] Semáforo: no máximo N hashes simultâneos
+- [ ] Rate limit por chave (IP, usuário): estoura → negado; passada a janela, liberado
+
+### store
+
+- [ ] `CreateUser` com username duplicado → `ErrUsernameTaken`
+- [ ] Sessão: criar, achar o usuário pelo token, expirada → `ErrNotFound`, apagar no logout
+- [ ] `SetAdmin(username, bool)`; usuário inexistente → `ErrNotFound`
+
+### HTTP
+
+- [ ] Cadastro com sucesso loga e redireciona; username repetido ou senha curta → erro no formulário
+- [ ] Login errado → mesma mensagem para usuário inexistente e senha errada
+- [ ] Login refaz o hash quando os parâmetros mudaram
+- [ ] Cookie `HttpOnly`, `Secure`, `SameSite=Lax`; logout invalida a sessão
+- [ ] `/login` e `/register` acima do limite → `429`
+- [ ] `/admin/*`: não-admin → `404`, admin → `200` (rota mínima, só o middleware)
+
+### CLI
+
+- [ ] `server admin grant|revoke <username>` altera `is_admin`; usuário inexistente → erro e saída ≠ 0
+
+### Playlists
+
+- [ ] Criar, listar e renomear só as próprias playlists
+- [ ] Apagar a playlist apaga suas faixas
+- [ ] Playlist de outro usuário → `404` (não vaza que existe)
+- [ ] Adicionar música vai para o fim; remover fecha o buraco nas posições
+- [ ] Reordenar (mover da posição i para j) mantém as posições contíguas
+- [ ] Apagar música do catálogo a tira das playlists (`ON DELETE CASCADE`)
+
+### Reprodução em sequência
+
+- [ ] Tocar a playlist a partir da faixa k: o player traz a próxima faixa no `hx-get` do `ended`
+- [ ] `ended` na última faixa para (sem loop)
+- [ ] Navegar entre páginas não troca o player
+
 ## Próximas fases
 
-As listas da v0.2 (contas e playlists), v0.3 (upload) e v0.4 (métricas) são
-escritas ao começar cada fase, a partir do `SCOPE.md`.
+As listas da v0.3 (upload) e v0.4 (métricas) são escritas ao começar cada fase,
+a partir do `SCOPE.md`.
