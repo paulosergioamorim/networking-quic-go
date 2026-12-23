@@ -114,6 +114,34 @@ func TestAddToPlaylistFromPopup(t *testing.T) {
 	}
 }
 
+// The play button takes the number's place, which must not push anything around.
+func TestHoverDoesNotShiftTheTracks(t *testing.T) {
+	ctx := context.Background()
+	st, page, userID, playlist := signedIn(t)
+	song, _, err := st.AddSong(ctx, store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+	must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+
+	for _, path := range []string{"/", fmt.Sprintf("/playlists/%d", playlist)} {
+		must(t, goTo(page, path))
+		row := page.Locator("tbody tr").First()
+		layout := func() string {
+			t.Helper()
+			title, err := row.Locator(".track-title").BoundingBox()
+			must(t, err)
+			box, err := row.BoundingBox()
+			must(t, err)
+			return fmt.Sprintf("title at (%v, %v), row height %v", title.X, title.Y, box.Height)
+		}
+		must(t, page.Mouse().Move(0, 0))
+		before := layout()
+		must(t, row.Hover())
+		if after := layout(); after != before {
+			t.Errorf("GET %s: hovering moved the track from %s to %s", path, before, after)
+		}
+	}
+}
+
 func TestDeletePlaylist(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()

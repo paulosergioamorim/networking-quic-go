@@ -243,6 +243,15 @@ code {
 	color: var(--smoke);
 }
 
+/* The size of the play button, so that swapping one for the other moves nothing. */
+.track-num {
+	display: inline-grid;
+	place-items: center;
+	min-width: 2rem;
+	height: 2rem;
+	vertical-align: middle;
+}
+
 /* The number gives way to the play button when the row is hovered or focused.
    Until then the button is transparent, not display: none, which would take it
    out of the tab order. */
@@ -436,7 +445,6 @@ code {
 	justify-content: center;
 }
 
-.num-cell .track-num,
 .num-cell .play {
 	min-width: 2rem;
 	margin: 0;
