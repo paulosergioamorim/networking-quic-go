@@ -129,6 +129,39 @@ semáforo), sessões no `store`.
 - [x] `-metrics-interval` amostra as conexões ativas; desligado por padrão
 - [x] `/admin/stats` mostra o histórico
 
-## Próximas fases
+## v0.4 — upload
 
-A lista da v0.4 (upload) é escrita ao começar a fase, a partir do `SCOPE.md`.
+Decisões da fase: `songs.uploaded_by` sem código de migração (o banco existente foi
+migrado à mão); limites padrão de 20 MiB por arquivo (`-max-upload`) e 500 MiB por
+usuário (`-quota`).
+
+### Tracer bullet
+
+- [ ] `POST /songs` (multipart, logado) sobre HTTP/3 grava o MP3; ele aparece em `GET /` e toca
+
+### Validação (`internal/upload`)
+
+- [ ] Conteúdo que não é MP3 → `422`, nada gravado
+- [ ] Corpo acima do limite por arquivo → `413`
+- [ ] Requisição sem o arquivo → erro no formulário
+- [ ] O arquivo temporário é apagado, com sucesso ou com erro
+
+### Metadados
+
+- [ ] Título e artista: campos do formulário > tags ID3 > nome do arquivo
+- [ ] A leitura de metadados é a mesma no `import` e no upload
+
+### Deduplicação e cota
+
+- [ ] Reenviar um áudio existente devolve a música existente, sem duplicar
+- [ ] `songs.uploaded_by` registra quem enviou; o `import` deixa `NULL`
+- [ ] Cota por usuário estourada → `413`, nada gravado
+- [ ] Duplicata não conta na cota, mesmo com ela cheia
+- [ ] Dois envios simultâneos não furam a cota (checagem dentro da transação)
+
+### Interface e CLI
+
+- [ ] Formulário no catálogo; a resposta htmx acrescenta a linha sem interromper o player
+- [ ] O erro do upload aparece no formulário
+- [ ] Flags `-max-upload` e `-quota`
+- [ ] e2e: enviar um arquivo com uma música tocando não a interrompe
