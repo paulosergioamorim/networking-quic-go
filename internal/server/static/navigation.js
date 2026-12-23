@@ -50,3 +50,6 @@ document.addEventListener("htmx:afterSettle", (event) => {
 		focusHeading();
 	}
 });
+
+// So does going back or forward.
+document.addEventListener("htmx:historyRestore", focusHeading);

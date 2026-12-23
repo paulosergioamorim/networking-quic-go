@@ -50,3 +50,19 @@ func TestNavigationFocusesTheHeading(t *testing.T) {
 		}
 	}
 }
+
+func TestGoingBackFocusesTheHeading(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	must(t, page.Locator(`.nav a[href="/playlists"]`).Press("Enter"))
+	must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
+
+	_, err := page.GoBack()
+	must(t, err)
+	_, err = page.WaitForFunction(`() => document.activeElement.matches("h1") &&
+		document.activeElement.textContent.trim() === "Catálogo"`, nil)
+	if err != nil {
+		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+		t.Fatalf("after Back the focus is on %v: %v", got, err)
+	}
+}
