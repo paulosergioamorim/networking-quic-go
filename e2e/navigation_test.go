@@ -3,8 +3,12 @@
 package e2e
 
 import (
+	"context"
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 
 	"github.com/mxschmitt/playwright-go"
 )
@@ -117,6 +121,31 @@ func TestNarrowScreensPutTheNavigationInAMenu(t *testing.T) {
 		must(t, err)
 		if visible != want {
 			t.Errorf("on a wide screen %s visible = %v, want %v", name, visible, want)
+		}
+	}
+}
+
+func TestTracksFitANarrowScreen(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	song, _, err := st.AddSong(ctx, store.Song{Title: "Heartlands Day 2a, a rather long title", Artist: "Red Dead Redemption 2 Soundtracks", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+	must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	must(t, page.SetViewportSize(375, 667))
+
+	for _, path := range []string{"/", fmt.Sprintf("/playlists/%d", playlist)} {
+		must(t, goTo(page, path))
+		fits, err := page.Evaluate(`() => ({
+			page: document.documentElement.scrollWidth,
+			title: document.querySelector("tbody .track-title").offsetWidth,
+			outside: [...document.querySelectorAll("tbody button:not(dialog *)")]
+				.filter((button) => button.getBoundingClientRect().right > innerWidth).length,
+		})`)
+		must(t, err)
+		got := fits.(map[string]any)
+		if got["page"] != 375 || got["outside"] != 0 || got["title"].(int) < 150 {
+			t.Errorf("%s on a 375 px screen: page %v px wide, title %v px, %v buttons off screen",
+				path, got["page"], got["title"], got["outside"])
 		}
 	}
 }

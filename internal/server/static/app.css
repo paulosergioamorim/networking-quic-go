@@ -924,7 +924,44 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 	/* Phones have volume buttons of their own. */
 	.volume { display: none; }
 
-	.tracks .col-time { width: 4rem; }
+	.stage { padding: 1.5rem 0.75rem; }
+
+	/* Columns do not fit: each track is a grid, with the playlist's buttons on a
+	   line of their own. The header stays for screen readers. */
+	.tracks,
+	.tracks tbody,
+	.tracks tbody td { display: block; }
+
+	.tracks thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.tracks tbody tr {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		column-gap: 0.75rem;
+		align-items: center;
+		padding: 0.5rem;
+		border-radius: 6px;
+	}
+
+	.tracks tbody tr > td:nth-child(n) {
+		width: auto;
+		padding: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.tracks tbody tr > td.col-actions {
+		grid-column: 2 / -1;
+		display: flex;
+		gap: 0.5rem;
+		justify-content: flex-end;
+		margin-top: 0.5rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
