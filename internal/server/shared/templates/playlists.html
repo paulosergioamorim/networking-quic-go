@@ -9,7 +9,7 @@
 			<p class="stage-meta">{{len .Playlists}} {{if eq (len .Playlists) 1}}playlist{{else}}playlists{{end}}</p>
 		</header>
 		<form method="post" action="/playlists" class="new-playlist" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
-			<label>Nova playlist <input name="name" required></label>
+			<label>Nova playlist <input id="new-playlist-name" name="name" required></label>
 			<button class="btn-primary">Criar</button>
 		</form>
 		{{with .Error}}

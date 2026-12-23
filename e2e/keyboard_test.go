@@ -169,3 +169,18 @@ func TestDeletingAPlaylistFocusesTheHeading(t *testing.T) {
 		t.Fatalf("after deleting the focus is on %v: %v", got, err)
 	}
 }
+
+func TestCreatingAPlaylistKeepsTheFocus(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/playlists"))
+	name := page.Locator(".new-playlist input")
+	must(t, name.Fill("metal"))
+	must(t, name.Press("Enter"))
+	must(t, page.Locator(`.playlists a:text-is("metal")`).WaitFor())
+	_, err := page.WaitForFunction(`() => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+		document.activeElement.matches(".new-playlist input")`, nil)
+	if err != nil {
+		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+		t.Fatalf("after creating the focus is on %v: %v", got, err)
+	}
+}
