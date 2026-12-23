@@ -243,3 +243,29 @@ func TestFieldBordersAreVisible(t *testing.T) {
 		}
 	}
 }
+
+// A touch screen has no hover to reveal the button with.
+func TestPlayButtonShowsOnTouchScreens(t *testing.T) {
+	st, page, _, _ := signedIn(t)
+	_, _, err := st.AddSong(context.Background(), store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+
+	phone, err := page.Context().Browser().NewPage(playwright.BrowserNewPageOptions{
+		IgnoreHttpsErrors: playwright.Bool(true),
+		HasTouch:          playwright.Bool(true),
+		IsMobile:          playwright.Bool(true),
+	})
+	must(t, err)
+	cookies, err := page.Context().Cookies()
+	must(t, err)
+	for _, c := range cookies {
+		must(t, phone.Context().AddCookies([]playwright.OptionalCookie{c.ToOptionalCookie()}))
+	}
+	must(t, goTo(phone, page.URL()))
+
+	opacity, err := phone.Locator("tbody .play").Evaluate(`button => getComputedStyle(button).opacity`, nil)
+	must(t, err)
+	if opacity != "1" {
+		t.Errorf("play button opacity on a touch screen: %v, want 1", opacity)
+	}
+}

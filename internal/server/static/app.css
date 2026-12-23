@@ -279,6 +279,17 @@ code {
 	pointer-events: auto;
 }
 
+/* No hover on touch screens, so the button is always there. */
+@media (hover: none) {
+	.tracks tbody tr .track-num { display: none; }
+
+	.tracks tbody tr .play {
+		position: static;
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
 /* Playlists. */
 
 .new-playlist {
