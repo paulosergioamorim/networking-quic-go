@@ -24,3 +24,12 @@ document.addEventListener("htmx:historyCacheMissLoad", (event) => {
 		location.assign("/login");
 	}
 });
+
+// htmx drops error responses. A 422 or a 413 carries HTML saying what was wrong,
+// to be shown like any other answer.
+document.addEventListener("htmx:beforeSwap", (event) => {
+	if ([413, 422].includes(event.detail.xhr.status)) {
+		event.detail.shouldSwap = true;
+		event.detail.isError = false;
+	}
+});

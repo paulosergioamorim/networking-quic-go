@@ -8,7 +8,7 @@
 			<h1>Catálogo</h1>
 			<p class="stage-meta" id="song-count">{{template "song-count" (len .Songs)}}</p>
 		</header>
-		<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.successful) this.reset()">
+		<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.xhr.status < 300) this.reset()">
 			<label>Arquivo MP3<input type="file" name="file" accept=".mp3,audio/mpeg" required></label>
 			<label>Título (opcional)<input name="title" autocomplete="off"></label>
 			<label>Artista (opcional)<input name="artist" autocomplete="off"></label>

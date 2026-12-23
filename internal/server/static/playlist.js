@@ -19,14 +19,6 @@ htmx.onLoad((root) => {
 	}
 });
 
-// htmx drops error responses; a 422 is the page again, with what was wrong.
-document.addEventListener("htmx:beforeSwap", (event) => {
-	if (event.detail.xhr.status === 422) {
-		event.detail.shouldSwap = true;
-		event.detail.isError = false;
-	}
-});
-
 // Sortable has already moved the row when the server refuses, so only a reload
 // shows what is really stored.
 for (const failure of ["htmx:responseError", "htmx:sendError"]) {

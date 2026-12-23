@@ -52,3 +52,38 @@ func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	must(t, added.Locator(".play").Click())
 	until("play the new song", `() => document.querySelector(".now-title")?.textContent === "Night Drive"`)
 }
+
+// htmx leaves 4xx responses out of the page unless told otherwise.
+func TestUploadErrorsAreShown(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	form := page.Locator("form.upload")
+
+	tests := []struct {
+		name    string
+		content []byte
+		message string
+	}{
+		{"not an MP3", []byte("just some text"), "O arquivo não é um MP3."},
+		{"over the size limit", make([]byte, 21<<20), "Arquivo grande demais."},
+	}
+	for _, tt := range tests {
+		must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
+		must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+			{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: tt.content},
+		}))
+		must(t, form.Locator("button").Click())
+
+		_, err := page.WaitForFunction(
+			`message => document.querySelector("#upload-result [role=alert]")?.textContent === message`,
+			tt.message, playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)})
+		if err != nil {
+			shown, _ := page.Locator("#upload-result").TextContent()
+			t.Fatalf("%s: #upload-result shows %q, want %q: %v", tt.name, shown, tt.message, err)
+		}
+		// What was typed stays, to correct and send again.
+		if title, err := form.Locator(`[name=title]`).InputValue(); err != nil || title != "Night Drive" {
+			t.Fatalf("%s: title field holds %q, err %v; want Night Drive", tt.name, title, err)
+		}
+	}
+}

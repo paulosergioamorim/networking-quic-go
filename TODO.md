@@ -162,6 +162,6 @@ usuário (`-quota`).
 ### Interface e CLI
 
 - [x] Formulário no catálogo; a resposta htmx acrescenta a linha sem interromper o player
-- [ ] O erro do upload aparece no formulário
+- [x] O erro do upload aparece no formulário
 - [ ] Flags `-max-upload` e `-quota`
 - [x] e2e: enviar um arquivo com uma música tocando não a interrompe
