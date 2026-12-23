@@ -82,3 +82,32 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 		}
 	}
 }
+
+func TestFocusFollowsTheMovedTrack(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		must(t, err)
+		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	}
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	must(t, page.Locator(`button[aria-label="Subir c"]`).Focus())
+
+	enter := func(wantTitles, wantFocus string) {
+		t.Helper()
+		must(t, page.Keyboard().Press("Enter"))
+		_, err := page.WaitForFunction(
+			`([titles, focus]) => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join("") === titles &&
+				document.activeElement.getAttribute("aria-label") === focus`,
+			[]string{wantTitles, wantFocus})
+		if err != nil {
+			got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+			t.Fatalf("want order %s with focus on %q, focus is on %v: %v", wantTitles, wantFocus, got, err)
+		}
+	}
+	enter("acb", "Subir c")
+	// At the top there is no further up, so the other button takes the focus.
+	enter("cab", "Descer c")
+}

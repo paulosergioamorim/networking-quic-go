@@ -28,3 +28,15 @@ for (const failure of ["htmx:responseError", "htmx:sendError"]) {
 		}
 	});
 }
+
+// The swap removes the button that was pressed, so the focus follows the track to
+// its new row. By position, because a song may be in a playlist twice.
+document.addEventListener("htmx:afterSettle", (event) => {
+	const pressed = event.detail.requestConfig?.elt;
+	if (!pressed?.dataset.move) {
+		return;
+	}
+	const row = document.querySelectorAll("tbody[data-playlist] tr")[event.detail.requestConfig.parameters.to];
+	// The first and last rows have one of the two buttons disabled.
+	(row.querySelector(`[data-move="${pressed.dataset.move}"]:enabled`) ?? row.querySelector("[data-move]:enabled")).focus();
+});
