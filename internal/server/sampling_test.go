@@ -10,11 +10,12 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 	st := newStore(t)
-	_, udpAddr, pool := serveTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond))
+	_, udpAddr, pool := serveTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
 	base := "https://" + udpAddr
 	// A connection nobody logs in on, which has no one to attribute samples to.
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
@@ -44,6 +45,38 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("no sample recorded")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestSamplingDiscardsOldSamples(t *testing.T) {
+	st := newStore(t)
+	ctx := context.Background()
+	userID, err := st.CreateUser(ctx, "ana", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, age := range map[string]time.Duration{"expired": 2 * time.Hour, "kept": 30 * time.Minute} {
+		sample := store.ConnSample{ConnID: id, UserID: userID, Time: time.Now().Add(-age)}
+		if err := st.AddConnSample(ctx, sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	serveTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		samples, err := st.ConnSamples(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(samples) == 1 && samples[0].ConnID == "kept" {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("samples: got %+v, want only the one within retention", samples)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

@@ -38,7 +38,7 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			sample(sampling, conns, cfg.samples, cfg.interval)
+			sample(sampling, conns, cfg)
 		}()
 		defer func() {
 			stop()
