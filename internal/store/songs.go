@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"time"
 
 	"github.com/ncruces/go-sqlite3"
@@ -24,10 +25,28 @@ type Song struct {
 	UploadedBy int64 // user id; 0 if imported from the command line
 }
 
+// ErrQuotaExceeded rejects a song that would take its uploader over the quota.
+var ErrQuotaExceeded = errors.New("quota exceeded")
+
+type addConfig struct{ quota int64 }
+
+// AddOption changes how AddSong accepts a song.
+type AddOption func(*addConfig)
+
+// WithinQuota rejects, with ErrQuotaExceeded, a song that would take the audio
+// uploaded by song.UploadedBy past n bytes.
+func WithinQuota(n int64) AddOption {
+	return func(c *addConfig) { c.quota = n }
+}
+
 // AddSong stores song with the size bytes read from data. The audio is copied
 // into the blob incrementally, never held whole in memory. If the catalog
 // already holds the same audio, AddSong returns that song's id and added false.
-func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int64) (id int64, added bool, err error) {
+func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int64, opts ...AddOption) (id int64, added bool, err error) {
+	cfg := addConfig{quota: math.MaxInt64}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	var existing int64
 	err = s.raw(ctx, func(c *sqlite3.Conn) (err error) {
 		tx, err := c.BeginImmediate()
@@ -70,6 +89,17 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		if found {
 			return errDuplicate
+		}
+		// Checked after the duplicate, which takes no space, and inside the
+		// transaction, so that concurrent uploads cannot both fit in the same room.
+		var used int64
+		_, err = queryRow(c, `SELECT SUM(size) FROM songs WHERE uploaded_by = ?`,
+			func(row *sqlite3.Stmt) { used = row.ColumnInt64(0) }, song.UploadedBy)
+		if err != nil {
+			return err
+		}
+		if used > cfg.quota {
+			return ErrQuotaExceeded
 		}
 		return exec(c, `UPDATE songs SET sha256 = ? WHERE id = ?`, sum, id)
 	})

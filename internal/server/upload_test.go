@@ -327,3 +327,35 @@ func TestUploadRecordsWhoSentTheSong(t *testing.T) {
 		t.Fatalf("got songs %+v, want one uploaded by user %d", songs, tester)
 	}
 }
+
+func TestUploadOverQuotaRejected(t *testing.T) {
+	st := newStore(t)
+	size := int64(len(mp3Audio()))
+	h := withSession(t, server.New(st, server.WithQuota(2*size)))
+
+	// The last byte is frame payload, so changing it makes another song of the
+	// same size.
+	for i, wantCode := range []int{http.StatusCreated, http.StatusCreated, http.StatusRequestEntityTooLarge} {
+		audio := mp3Audio()
+		audio[len(audio)-1] = byte(i)
+		body, contentType := uploadForm(t, "song.mp3", audio)
+		req := httptest.NewRequest(http.MethodPost, "/songs", body)
+		req.Header.Set("Content-Type", contentType)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if wantCode == http.StatusRequestEntityTooLarge {
+			wantUploadError(t, rec, wantCode, "Sua cota de armazenamento está cheia.")
+		} else if rec.Code != wantCode {
+			t.Fatalf("upload %d: got %d %q, want %d", i, rec.Code, rec.Body.String(), wantCode)
+		}
+	}
+
+	songs, err := st.Songs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 2 {
+		t.Fatalf("got songs %+v, want the two within the quota", songs)
+	}
+}

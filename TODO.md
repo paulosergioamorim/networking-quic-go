@@ -155,7 +155,7 @@ usuário (`-quota`).
 
 - [x] Reenviar um áudio existente devolve a música existente, sem duplicar
 - [x] `songs.uploaded_by` registra quem enviou; o `import` deixa `NULL`
-- [ ] Cota por usuário estourada → `413`, nada gravado
+- [x] Cota por usuário estourada → `413`, nada gravado
 - [ ] Duplicata não conta na cota, mesmo com ela cheia
 - [ ] Dois envios simultâneos não furam a cota (checagem dentro da transação)
 

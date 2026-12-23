@@ -82,7 +82,7 @@ func Receive(filename string, r io.Reader) (_ *File, err error) {
 // Add stores f in the catalog. A title or artist that is not blank takes the
 // place of the one read from the file, and userID is recorded as the uploader. As with store.AddSong, audio the catalog
 // already holds is left as it is: Add returns that song's id and added false.
-func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, artist string) (id int64, added bool, err error) {
+func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, artist string, opts ...store.AddOption) (id int64, added bool, err error) {
 	song := f.song
 	song.UploadedBy = userID
 	if title = strings.TrimSpace(title); title != "" {
@@ -94,7 +94,7 @@ func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, ar
 	if _, err := f.tmp.Seek(0, io.SeekStart); err != nil {
 		return 0, false, fmt.Errorf("rewind spool file: %w", err)
 	}
-	return st.AddSong(ctx, song, f.tmp, f.size)
+	return st.AddSong(ctx, song, f.tmp, f.size, opts...)
 }
 
 // Close removes the spool file.

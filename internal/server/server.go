@@ -18,9 +18,14 @@ var staticFS embed.FS
 // says otherwise.
 const defaultMaxUpload = 20 << 20
 
+// defaultQuota is how many bytes of audio each user may upload unless WithQuota
+// says otherwise.
+const defaultQuota = 500 << 20
+
 type handlerConfig struct {
 	hashParams auth.Params
 	maxUpload  int64
+	quota      int64
 }
 
 // Option changes a default of New.
@@ -37,8 +42,13 @@ func WithMaxUpload(n int64) Option {
 	return func(c *handlerConfig) { c.maxUpload = n }
 }
 
+// WithQuota sets how many bytes of audio each user may upload.
+func WithQuota(n int64) Option {
+	return func(c *handlerConfig) { c.quota = n }
+}
+
 func New(st *store.Store, opts ...Option) http.Handler {
-	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload}
+	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload, quota: defaultQuota}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -52,7 +62,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
 	addPlayerRoutes(protected, st)
-	addUploadRoutes(protected, st, cfg.maxUpload)
+	addUploadRoutes(protected, st, cfg.maxUpload, cfg.quota)
 	addPlaylistRoutes(protected, st)
 	addStatsRoutes(protected, st)
 	addLogoutRoute(protected, st)

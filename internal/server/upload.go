@@ -13,11 +13,11 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
-func addUploadRoutes(mux *http.ServeMux, st *store.Store, maxSize int64) {
-	mux.HandleFunc("POST /songs", uploadSong(st, maxSize))
+func addUploadRoutes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
+	mux.HandleFunc("POST /songs", uploadSong(st, maxSize, quota))
 }
 
-func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
+func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 		// Streamed part by part: ParseMultipartForm would buffer the file in memory.
@@ -26,7 +26,7 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		result, err := addUpload(r.Context(), st, sessionUserID(r), form)
+		result, err := addUpload(r.Context(), st, sessionUserID(r), quota, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -37,6 +37,8 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 			renderStatus(w, code, "upload_result.html", result)
 		case errors.As(err, &tooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
+		case errors.Is(err, store.ErrQuotaExceeded):
+			uploadError(w, http.StatusRequestEntityTooLarge, "Sua cota de armazenamento está cheia.")
 		case errors.Is(err, errNoFile):
 			uploadError(w, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
 		case errors.Is(err, mp3.ErrNotMP3):
@@ -57,7 +59,7 @@ type uploadResult struct {
 
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, st *store.Store, userID int64, form *multipart.Reader) (uploadResult, error) {
+func addUpload(ctx context.Context, st *store.Store, userID, quota int64, form *multipart.Reader) (uploadResult, error) {
 	var file *upload.File
 	defer func() {
 		if file != nil {
@@ -93,7 +95,7 @@ func addUpload(ctx context.Context, st *store.Store, userID int64, form *multipa
 	if file == nil {
 		return uploadResult{}, errNoFile
 	}
-	id, added, err := file.Add(ctx, st, userID, fields["title"], fields["artist"])
+	id, added, err := file.Add(ctx, st, userID, fields["title"], fields["artist"], store.WithinQuota(quota))
 	if err != nil {
 		return uploadResult{}, err
 	}
