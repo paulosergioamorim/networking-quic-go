@@ -162,7 +162,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 	chosen := url.Values{"playlist": {fmt.Sprint(playlist)}}
 
 	catalog := send(ana, http.MethodGet, "/", nil).Body.String()
-	option := fmt.Sprintf(`<option value="%d">Rock de estrada</option>`, playlist)
+	option := fmt.Sprintf(`<button name="playlist" value="%d">Rock de estrada</button>`, playlist)
 	if !strings.Contains(catalog, `hx-post="`+path+`"`) || !strings.Contains(catalog, option) {
 		t.Errorf("ana's catalog offers no way to add to the playlist: %q", catalog)
 	}

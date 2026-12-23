@@ -92,6 +92,28 @@ func TestDragTrack(t *testing.T) {
 	wantTitles("rejected move reloads", "a", "b")
 }
 
+func TestAddToPlaylistFromPopup(t *testing.T) {
+	ctx := context.Background()
+	st, page, userID, playlist := signedIn(t)
+	_, _, err := st.AddSong(ctx, store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+	must(t, goTo(page, "/"))
+	popup := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Playlists para a"})
+	if visible, err := popup.IsVisible(); err != nil || visible {
+		t.Fatalf("popup before the click: visible %v, err %v", visible, err)
+	}
+
+	must(t, page.Locator(`button[aria-label="Adicionar a à playlist"]`).Click())
+	must(t, popup.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "rock"}).Click())
+	must(t, popup.GetByText("Adicionada a rock").WaitFor())
+
+	songs, err := st.PlaylistSongs(ctx, userID, playlist)
+	must(t, err)
+	if len(songs) != 1 || songs[0].Title != "a" {
+		t.Errorf("stored songs: got %+v, want the one added", songs)
+	}
+}
+
 func TestDeletePlaylist(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
@@ -355,7 +377,8 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 	click(`.nav a:text-is("Catálogo")`)
 	at("menu to catalog", "/", "Catálogo", "Catálogo")
 	// The catalog's own htmx attributes must survive arriving this way.
-	click(".add-to >> nth=0 >> button")
+	click(".add-button >> nth=0")
+	click(".add-to >> nth=0 >> button >> nth=0")
 	must(t, page.Locator(`.add-to output:has-text("Adicionada a")`).First().WaitFor())
 
 	_, err = page.GoBack()

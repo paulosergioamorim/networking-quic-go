@@ -334,32 +334,69 @@ code {
 
 .tracks .col-add { width: 1%; white-space: nowrap; }
 
-.add-to {
-	display: flex;
-	gap: 0.5rem;
-	align-items: center;
+.add-button {
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 1px solid var(--smoke);
+	border-radius: 50%;
+	font: inherit;
+	font-size: 1.25rem;
+	line-height: 1;
+	color: var(--smoke);
+	background: none;
+	cursor: pointer;
 }
 
-.add-to select,
-.add-to button {
-	padding: 0.25rem 0.5rem;
-	border: 1px solid var(--wing);
+.add-button:hover {
+	border-color: var(--chalk);
+	color: var(--chalk);
+}
+
+/* Centred, as popovers are by default, unless it can sit by its button. */
+.add-menu {
+	width: 14rem;
+	max-height: 16rem;
+	padding: 0.25rem;
+	border: 1px solid var(--smoke);
 	border-radius: 6px;
-	font: inherit;
-	font-size: 0.875rem;
 	color: var(--chalk);
 	background: var(--wing);
 }
 
-.add-to select {
-	max-width: 12rem;
-	border-color: var(--smoke);
+@supports (position-area: bottom) {
+	.add-menu {
+		inset: auto;
+		margin: 0.25rem 0;
+		position-area: bottom span-left;
+		position-try-fallbacks: flip-block;
+	}
 }
-.add-to button { cursor: pointer; }
-.add-to button:hover { border-color: var(--smoke); }
+
+.add-to button {
+	display: block;
+	width: 100%;
+	padding: 0.5rem 0.75rem;
+	overflow: hidden;
+	border: 0;
+	border-radius: 4px;
+	font: inherit;
+	font-size: 0.875rem;
+	text-align: left;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--chalk);
+	background: none;
+	cursor: pointer;
+}
+
+.add-to button:hover { background: var(--stage); }
 
 .add-to output {
+	display: block;
+	padding: 0 0.75rem;
 	font-size: 0.875rem;
+	white-space: normal;
 	color: var(--amber);
 }
 

@@ -16,15 +16,15 @@
 		<td class="col-time">{{duration .Duration}}</td>
 		{{if .Playlists}}
 			<td class="col-add">
-				<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
-					<select name="playlist" aria-label="Playlist para {{.Title}}">
+				<button type="button" class="add-button" popovertarget="add-to-{{.ID}}" aria-label="Adicionar {{.Title}} à playlist">+</button>
+				<div id="add-to-{{.ID}}" class="add-menu" popover role="dialog" aria-label="Playlists para {{.Title}}">
+					<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
 						{{range .Playlists}}
-							<option value="{{.ID}}">{{.Name}}</option>
+							<button name="playlist" value="{{.ID}}">{{.Name}}</button>
 						{{end}}
-					</select>
-					<button aria-label="Adicionar {{.Title}} à playlist">Adicionar</button>
-					<output></output>
-				</form>
+						<output></output>
+					</form>
+				</div>
 			</td>
 		{{end}}
 	</tr>

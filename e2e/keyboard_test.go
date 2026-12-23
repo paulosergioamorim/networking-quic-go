@@ -207,13 +207,9 @@ func TestSkipLinkJumpsToTheContent(t *testing.T) {
 
 // WCAG 1.4.11 asks 3:1 between the boundary of a field and what surrounds it.
 func TestFieldBordersAreVisible(t *testing.T) {
-	st, page, _, _ := signedIn(t)
-	// A row, for its choice of playlist.
-	_, _, err := st.AddSong(context.Background(), store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
-	must(t, err)
+	_, page, _, _ := signedIn(t)
 	for _, tt := range []struct{ path, field string }{
 		{"/", `.upload input[name="title"]`},
-		{"/", ".add-to select"},
 		{"/playlists", ".new-playlist input"},
 		{"/login", ".gate-form input"},
 	} {
