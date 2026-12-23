@@ -52,6 +52,10 @@ func TestServeLogsEachRequest(t *testing.T) {
 		{h3, udpAddr, http.MethodPost, "/made", "/made", "HTTP/3.0", http.StatusCreated},
 		{h2, tcpAddr, http.MethodGet, "/missing", "/missing", "HTTP/2.0", http.StatusNotFound},
 	}
+	// Other records share the output, such as quic-go's warning, sent through the log
+	// package, when the kernel caps its UDP buffers. This one stands in for it.
+	log.Print("not a request")
+
 	for _, want := range requests {
 		req, err := http.NewRequest(want.method, "https://"+want.addr+want.target, nil)
 		if err != nil {
@@ -68,15 +72,18 @@ func TestServeLogsEachRequest(t *testing.T) {
 			Status                           int
 			Duration                         *int64
 		}
-		select {
-		case line := <-lines:
-			if err := json.Unmarshal(line, &got); err != nil {
-				t.Fatal(err)
+		timeout := time.After(2 * time.Second)
+		for got.Msg != "request" {
+			select {
+			case line := <-lines:
+				if err := json.Unmarshal(line, &got); err != nil {
+					t.Fatal(err)
+				}
+			case <-timeout:
+				t.Fatalf("%s %s over %s: nothing logged", want.method, want.target, want.proto)
 			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("%s %s over %s: nothing logged", want.method, want.target, want.proto)
 		}
-		if got.Msg != "request" || got.Method != want.method || got.Path != want.path || got.Proto != want.proto ||
+		if got.Method != want.method || got.Path != want.path || got.Proto != want.proto ||
 			got.Status != want.status || got.Remote == "" || got.Duration == nil {
 			t.Errorf("%s %s: logged %+v, want %+v", want.method, want.target, got, want)
 		}
