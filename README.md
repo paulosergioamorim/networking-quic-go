@@ -212,5 +212,21 @@ go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chrom
 go test -tags e2e ./e2e
 ```
 
+### Teste de estresse
+
+Roda o [k6](https://k6.io) em Docker contra um servidor já no ar, com um usuário
+cadastrado e ao menos uma música. A taxa de requisições sobe até 2000 por segundo, e o
+teste aborta se o p95 passar de 1 s ou os erros passarem de 5%.
+
+```sh
+export BENCH_USER=ana BENCH_PASSWORD='...'
+make stress                   # catálogo
+make stress TARGET=audio      # trechos de 256 KiB do áudio
+make stress K6_ARGS='--vus 1 --iterations 5'   # só confere se o script roda
+```
+
+`BASE` muda o endereço (padrão `https://localhost:8443`) e `SONG`, o id da música. O k6
+fala HTTP/2, não HTTP/3, então o teste mede a aplicação, não o QUIC.
+
 > O schema ainda não tem migrações. Se um `music.db` antigo der erro de coluna, apague-o
 > e importe as músicas de novo.
