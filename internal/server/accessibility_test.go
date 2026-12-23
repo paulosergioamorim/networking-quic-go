@@ -77,3 +77,11 @@ func TestTablesHaveCaptions(t *testing.T) {
 		}
 	}
 }
+
+// An aria-label on an empty header cell is not read by every screen reader.
+func TestActionsColumnHeaderHasText(t *testing.T) {
+	want := `<th scope="col" class="col-actions"><span class="visually-hidden">Ações</span></th>`
+	if !strings.Contains(signedInPage(t, "/playlists/1"), want) {
+		t.Error("the actions column header has no text")
+	}
+}
