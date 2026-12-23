@@ -133,6 +133,7 @@ go run ./cmd/server
 | `-cert` | `cert.pem` | Certificado TLS |
 | `-key` | `key.pem` | Chave privada TLS |
 | `-keylog` | (desligado) | Grava os segredos TLS neste arquivo, para o Wireshark decifrar o tráfego. **Só em desenvolvimento**: com o arquivo, qualquer um decifra as conexões |
+| `-metrics-interval` | (desligado) | Grava as métricas de cada conexão QUIC com usuário logado neste intervalo (ex.: `10s`), na tabela `conn_samples` |
 
 Ctrl-C encerra o servidor de forma limpa.
 

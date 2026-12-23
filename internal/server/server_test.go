@@ -437,7 +437,7 @@ func serve(t *testing.T, h http.Handler) (tcpAddr, udpAddr string, pool *x509.Ce
 }
 
 // serveTLS is serve with a base TLS configuration, to which it adds the certificate.
-func serveTLS(t *testing.T, h http.Handler, conf *tls.Config) (tcpAddr, udpAddr string, pool *x509.CertPool) {
+func serveTLS(t *testing.T, h http.Handler, conf *tls.Config, opts ...server.ServeOption) (tcpAddr, udpAddr string, pool *x509.CertPool) {
 	t.Helper()
 
 	cert, pool := selfSignedCert(t)
@@ -453,7 +453,7 @@ func serveTLS(t *testing.T, h http.Handler, conf *tls.Config) (tcpAddr, udpAddr 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- server.Serve(ctx, tcp, udp, conf, h)
+		done <- server.Serve(ctx, tcp, udp, conf, h, opts...)
 	}()
 	t.Cleanup(func() {
 		cancel()

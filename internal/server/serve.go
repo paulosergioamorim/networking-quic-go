@@ -16,7 +16,11 @@ import (
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
 // ctx is done or either transport fails. Each request is logged. With QLOGDIR
 // set, each QUIC connection is traced to a qlog file there.
-func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler) error {
+func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler, opts ...ServeOption) error {
+	var cfg serveConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	conns := &connRegistry{}
 	h = conns.provide(logAccess(h))
 	h3 := &http3.Server{
@@ -27,6 +31,20 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 		QUICConfig: &quic.Config{Tracer: qlog.DefaultConnectionTracer},
 	}
 	h12 := &http.Server{Handler: advertiseHTTP3(h, udp), TLSConfig: tlsConf.Clone()}
+
+	if cfg.interval > 0 {
+		// The caller closes the store after Serve returns, so wait for the sampler.
+		sampling, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			sample(sampling, conns, cfg.samples, cfg.interval)
+		}()
+		defer func() {
+			stop()
+			<-done
+		}()
+	}
 
 	errc := make(chan error, 2)
 	go func() { errc <- fmt.Errorf("serve http/3: %w", h3.Serve(udp)) }()

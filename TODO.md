@@ -124,7 +124,7 @@ semáforo), sessões no `store`.
 
 - [x] `store` grava uma amostra e a devolve no histórico
 - [x] Amostras além da retenção são apagadas
-- [ ] `-metrics-interval` amostra as conexões ativas; desligado por padrão
+- [x] `-metrics-interval` amostra as conexões ativas; desligado por padrão
 - [ ] `/admin/stats` mostra o histórico
 
 ## Próximas fases

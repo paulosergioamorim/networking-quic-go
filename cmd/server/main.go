@@ -18,7 +18,7 @@ import (
 
 // Usage:
 //
-//	server [-addr :8443] [-db music.db] [-cert cert.pem] [-key key.pem]
+//	server [-addr :8443] [-db music.db] [-cert cert.pem] [-key key.pem] [-keylog file] [-metrics-interval 10s]
 //	server import [-db music.db] <dir>
 //	server admin [-db music.db] grant|revoke <username>
 func main() {
@@ -86,6 +86,7 @@ func runServe(args []string) error {
 	certFile := fs.String("cert", "cert.pem", "TLS certificate (browsers refuse self-signed ones over QUIC; use mkcert)")
 	keyFile := fs.String("key", "key.pem", "TLS private key")
 	keyLog := fs.String("keylog", "", "append TLS secrets to this file, for Wireshark (development only: it decrypts all traffic)")
+	metricsInterval := fs.Duration("metrics-interval", 0, "record the metrics of each QUIC connection this often, as in 10s (0: off)")
 	fs.Parse(args)
 
 	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
@@ -123,5 +124,6 @@ func runServe(args []string) error {
 	}
 
 	slog.Info("listening", "addr", *addr, "db", *dbPath)
-	return server.Serve(ctx, tcp, udp, tlsConf, server.New(st))
+	return server.Serve(ctx, tcp, udp, tlsConf, server.New(st),
+		server.WithSampling(st, *metricsInterval))
 }

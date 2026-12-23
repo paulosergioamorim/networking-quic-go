@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"slices"
 	"sync"
@@ -15,9 +16,10 @@ type (
 	registryKey struct{}
 )
 
-// trackedConn is a QUIC connection and the user last seen on it, zero while
+// trackedConn is a QUIC connection, the id its samples are recorded under and the user last seen on it, zero while
 // none has logged in.
 type trackedConn struct {
+	id     string
 	conn   *quic.Conn
 	userID atomic.Int64
 }
@@ -31,7 +33,7 @@ type connRegistry struct {
 // track registers c and keeps it where the handlers of its requests can reach
 // it. It is the http3.Server's ConnContext.
 func (reg *connRegistry) track(ctx context.Context, c *quic.Conn) context.Context {
-	t := &trackedConn{conn: c}
+	t := &trackedConn{id: rand.Text(), conn: c}
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	reg.conns = append(reg.conns, t)
