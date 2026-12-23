@@ -1,12 +1,14 @@
 package server_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 // A live region is only announced if it is on the page before its text arrives.
@@ -23,5 +25,47 @@ func TestUploadResultIsALiveRegion(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if !strings.Contains(rec.Body.String(), `<div id="upload-result" role="status">`) {
 		t.Error("the catalog has no live region waiting for the upload result")
+	}
+}
+
+// signedInPage serves the page a new user with one song and one playlist gets.
+func signedInPage(t *testing.T, path string) string {
+	t.Helper()
+	st := newStore(t)
+	h := server.New(st)
+	cookies := register(h, "ana", "correct horse battery").Result().Cookies()
+	ctx := context.Background()
+	anaID, _, err := st.PasswordHash(ctx, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, anaID, "rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	song, _, err := st.AddSong(ctx, store.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s: got %d", path, rec.Code)
+	}
+	return rec.Body.String()
+}
+
+// Every row has an "Adicionar", so the name has to say what it adds.
+func TestAddButtonNamesTheSong(t *testing.T) {
+	if !strings.Contains(signedInPage(t, "/"), `<button aria-label="Adicionar Primeira à playlist">Adicionar</button>`) {
+		t.Error("the add button does not name its song")
 	}
 }
