@@ -2,6 +2,9 @@ package server
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
@@ -22,25 +25,45 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		file, err := form.NextPart()
-		if err != nil {
-			http.Error(w, "missing file", http.StatusBadRequest)
-			return
+		file, err := filePart(form)
+		if err == nil {
+			err = upload.Add(r.Context(), st, file.FileName(), file)
 		}
-		err = upload.Add(r.Context(), st, file.FileName(), file)
 		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			http.Error(w, "file too large", http.StatusRequestEntityTooLarge)
-			return
+		switch {
+		case err == nil:
+			w.WriteHeader(http.StatusCreated)
+		case errors.As(err, &tooLarge):
+			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
+		case errors.Is(err, errNoFile):
+			uploadError(w, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
+		case errors.Is(err, mp3.ErrNotMP3):
+			uploadError(w, http.StatusUnprocessableEntity, "O arquivo não é um MP3.")
+		default:
+			serverError(w, "upload", err)
 		}
-		if errors.Is(err, mp3.ErrNotMP3) {
-			http.Error(w, "not an MP3 file", http.StatusUnprocessableEntity)
-			return
+	}
+}
+
+var errNoFile = errors.New("no file in the form")
+
+// filePart advances form to the chosen file. A file input left empty still
+// sends its part, with no file name.
+func filePart(form *multipart.Reader) (*multipart.Part, error) {
+	for {
+		part, err := form.NextPart()
+		if err == io.EOF {
+			return nil, errNoFile
 		}
 		if err != nil {
-			serverError(w, "upload", err)
-			return
+			return nil, fmt.Errorf("read form: %w", err)
 		}
-		w.WriteHeader(http.StatusCreated)
+		if part.FormName() == "file" && part.FileName() != "" {
+			return part, nil
+		}
 	}
+}
+
+func uploadError(w http.ResponseWriter, code int, msg string) {
+	renderStatus(w, code, "upload_error.html", msg)
 }

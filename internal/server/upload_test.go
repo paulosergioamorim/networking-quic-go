@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,8 +90,9 @@ func TestUploadOfNonMP3Rejected(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rec.Code != http.StatusUnprocessableEntity || len(songs) != 0 {
-				t.Fatalf("POST /songs: got %d and songs %+v, want 422 and none", rec.Code, songs)
+			wantUploadError(t, rec, http.StatusUnprocessableEntity, "O arquivo não é um MP3.")
+			if len(songs) != 0 {
+				t.Fatalf("got songs %+v, want none", songs)
 			}
 		})
 	}
@@ -141,9 +143,52 @@ func TestUploadOverSizeLimitRejected(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rec.Code != http.StatusRequestEntityTooLarge || len(songs) != 0 {
-				t.Fatalf("POST /songs: got %d and songs %+v, want 413 and none", rec.Code, songs)
+			wantUploadError(t, rec, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
+			if len(songs) != 0 {
+				t.Fatalf("got songs %+v, want none", songs)
 			}
 		})
+	}
+}
+
+func TestUploadWithoutFile(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+	multipartOf := func(write func(*multipart.Writer)) (*bytes.Buffer, string) {
+		body := &bytes.Buffer{}
+		form := multipart.NewWriter(body)
+		write(form)
+		form.Close()
+		return body, form.FormDataContentType()
+	}
+
+	tests := []struct {
+		name  string
+		write func(*multipart.Writer)
+	}{
+		{"no fields", func(*multipart.Writer) {}},
+		{"only another field", func(f *multipart.Writer) { f.WriteField("title", "Night Drive") }},
+		// What a browser sends for a file input left empty.
+		{"no file chosen", func(f *multipart.Writer) { f.CreateFormFile("file", "") }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body, contentType := multipartOf(tt.write)
+			req := httptest.NewRequest(http.MethodPost, "/songs", body)
+			req.Header.Set("Content-Type", contentType)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			wantUploadError(t, rec, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
+		})
+	}
+}
+
+// wantUploadError checks that rec is the HTML fragment showing msg.
+func wantUploadError(t *testing.T, rec *httptest.ResponseRecorder, code int, msg string) {
+	t.Helper()
+	body := rec.Body.String()
+	if rec.Code != code || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || !strings.Contains(body, msg) {
+		t.Fatalf("got %d %q %q, want %d text/html containing %q",
+			rec.Code, rec.Header().Get("Content-Type"), body, code, msg)
 	}
 }

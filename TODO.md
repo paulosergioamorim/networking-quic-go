@@ -143,7 +143,7 @@ usuário (`-quota`).
 
 - [x] Conteúdo que não é MP3 → `422`, nada gravado
 - [x] Corpo acima do limite por arquivo → `413`
-- [ ] Requisição sem o arquivo → erro no formulário
+- [x] Requisição sem o arquivo → erro no formulário
 - [ ] O arquivo temporário é apagado, com sucesso ou com erro
 
 ### Metadados
