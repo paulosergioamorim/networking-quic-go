@@ -5,8 +5,11 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/mxschmitt/playwright-go"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -37,4 +40,45 @@ func TestPlaySongWithKeyboard(t *testing.T) {
 	must(t, page.Keyboard().Press("Enter"))
 	_, err = page.WaitForFunction(`() => !document.querySelector("#player").paused`, nil)
 	must(t, err)
+}
+
+func TestReorderPlaylistWithKeyboard(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		must(t, err)
+		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	}
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	button := func(name string) playwright.Locator {
+		return page.Locator(`button[aria-label="` + name + `"]`)
+	}
+
+	press := func(name, want string) {
+		t.Helper()
+		must(t, button(name).Press("Enter", playwright.LocatorPressOptions{Timeout: playwright.Float(5000)}))
+		_, err := page.WaitForFunction(
+			`want => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join("") === want`,
+			want)
+		must(t, err)
+		songs, err := st.PlaylistSongs(ctx, userID, playlist)
+		must(t, err)
+		var got string
+		for _, song := range songs {
+			got += song.Title
+		}
+		if got != want {
+			t.Fatalf("after %s: stored %q, want %q", name, got, want)
+		}
+	}
+	press("Descer a", "bac")
+	press("Subir c", "bca")
+
+	for _, name := range []string{"Subir b", "Descer a"} {
+		if disabled, err := button(name).IsDisabled(); err != nil || !disabled {
+			t.Errorf("%s at the end of the list: disabled %v, err %v; want true", name, disabled, err)
+		}
+	}
 }

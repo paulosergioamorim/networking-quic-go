@@ -334,7 +334,12 @@ code {
 	cursor: pointer;
 }
 
-.row-action:hover {
+.row-action:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.row-action:hover:enabled {
 	border-color: var(--smoke);
 	color: var(--chalk);
 }

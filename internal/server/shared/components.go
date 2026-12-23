@@ -16,6 +16,7 @@ import (
 var templateFS embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"dec":      func(i int) int { return i - 1 },
 	"duration": formatDuration,
 	"inc":      func(i int) int { return i + 1 },
 	"millis":   formatMillis,
