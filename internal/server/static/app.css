@@ -349,23 +349,24 @@ code {
 	width: 2rem;
 	height: 2rem;
 	padding: 0;
-	border: 1px solid var(--smoke);
-	border-radius: 50%;
+	border: 0;
+	border-radius: 50%; /* shapes the focus ring */
 	color: var(--smoke);
 	background: none;
 	cursor: pointer;
 }
 
 .add-button svg {
-	width: 0.875rem;
-	height: 0.875rem;
-	fill: currentColor;
+	width: 100%;
+	height: 100%;
+	fill: none;
+	stroke: currentColor;
 }
 
-.add-button:hover {
-	border-color: var(--chalk);
-	color: var(--chalk);
-}
+.add-button circle { stroke-width: 1; }
+.add-button path { stroke-width: 2; }
+
+.add-button:hover { color: var(--chalk); }
 
 /* Centred, as popovers are by default, unless it can sit by its button. */
 .add-menu {
