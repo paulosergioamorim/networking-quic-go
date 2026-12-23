@@ -34,6 +34,7 @@ func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	must(t, err)
 
 	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
+	openUpload(t, page)
 	form := page.Locator("form.upload")
 	must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
 	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
@@ -47,16 +48,53 @@ func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	until("form cleared", `() => document.querySelector("form.upload [name=title]").value === ""`)
 	until("still playing", `() => { const a = document.querySelector("#player"); return a.marked && !a.paused }`)
 
+	// The rest of the page is inert while the modal is open.
+	must(t, page.Keyboard().Press("Escape"))
 	added := page.Locator("#songs tr").Nth(1)
 	must(t, added.Hover())
 	must(t, added.Locator(".play").Click())
 	until("play the new song", `() => document.querySelector(".now-title")?.textContent === "Night Drive"`)
 }
 
+func TestUploadOpensInAModal(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Enviar música"})
+	shown := func(step string, want bool) {
+		t.Helper()
+		state := playwright.WaitForSelectorStateHidden
+		if want {
+			state = playwright.WaitForSelectorStateVisible
+		}
+		if err := dialog.WaitFor(playwright.LocatorWaitForOptions{State: state}); err != nil {
+			t.Fatalf("%s: dialog never became %s: %v", step, *state, err)
+		}
+	}
+
+	shown("on arrival", false)
+	openUpload(t, page)
+	shown("after the button", true)
+	// Only a modal dialog makes the rest of the page inert.
+	if modal, err := dialog.Evaluate(`dialog => dialog.matches(":modal")`, nil); err != nil || modal != true {
+		t.Fatalf("dialog modal: %v, err %v", modal, err)
+	}
+	must(t, page.Keyboard().Press("Escape"))
+	shown("after Escape", false)
+	openUpload(t, page)
+	must(t, dialog.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Fechar"}).Click())
+	shown("after the close button", false)
+}
+
+func openUpload(t *testing.T, page playwright.Page) {
+	t.Helper()
+	must(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Enviar música"}).Click())
+}
+
 // htmx leaves 4xx responses out of the page unless told otherwise.
 func TestUploadErrorsAreShown(t *testing.T) {
 	_, page, _, _ := signedIn(t)
 	must(t, goTo(page, "/"))
+	openUpload(t, page)
 	form := page.Locator("form.upload")
 
 	tests := []struct {

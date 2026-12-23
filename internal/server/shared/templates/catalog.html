@@ -8,13 +8,23 @@
 			<h1>Catálogo</h1>
 			<p class="stage-meta" id="song-count">{{template "song-count" (len .Songs)}}</p>
 		</header>
-		<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.xhr.status < 300) this.reset()">
-			<label>Arquivo MP3<input type="file" name="file" accept=".mp3,audio/mpeg" required></label>
-			<label>Título (opcional)<input name="title" autocomplete="off"></label>
-			<label>Artista (opcional)<input name="artist" autocomplete="off"></label>
-			<button class="btn-secondary">Enviar</button>
-			<div id="upload-result" role="status"></div>
-		</form>
+		<button type="button" class="btn-secondary open-upload" commandfor="upload" command="show-modal">
+			<svg viewBox="0 0 32 32" aria-hidden="true"><use href="/static/add.svg#icon"/></svg>
+			Enviar música
+		</button>
+		<dialog id="upload" class="modal" aria-labelledby="upload-title">
+			<header class="modal-header">
+				<h2 id="upload-title">Enviar música</h2>
+				<button type="button" class="row-action" commandfor="upload" command="close">Fechar</button>
+			</header>
+			<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.xhr.status < 300) this.reset()">
+				<label>Arquivo MP3<input type="file" name="file" accept=".mp3,audio/mpeg" required></label>
+				<label>Título (opcional)<input name="title" autocomplete="off"></label>
+				<label>Artista (opcional)<input name="artist" autocomplete="off"></label>
+				<button class="btn-secondary">Enviar</button>
+				<div id="upload-result" role="status"></div>
+			</form>
+		</dialog>
 		<table class="tracks">
 			<caption class="visually-hidden">Músicas</caption>
 			<thead>
