@@ -53,3 +53,9 @@ document.addEventListener("htmx:afterSettle", (event) => {
 
 // So does going back or forward.
 document.addEventListener("htmx:historyRestore", focusHeading);
+
+// What the last upload answered is old news once its dialog is closed. close does
+// not bubble, hence the capture phase.
+document.addEventListener("close", (event) => {
+	event.target.querySelector?.("#upload-result")?.replaceChildren();
+}, true);

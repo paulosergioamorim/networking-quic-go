@@ -90,6 +90,24 @@ func openUpload(t *testing.T, page playwright.Page) {
 	must(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Enviar música"}).Click())
 }
 
+func TestClosingTheUploadModalClearsItsMessage(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	openUpload(t, page)
+	form := page.Locator("form.upload")
+	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: []byte("just some text")},
+	}))
+	must(t, form.Locator("button").Click())
+	must(t, page.Locator("#upload-result [role=alert]").WaitFor())
+
+	must(t, page.Keyboard().Press("Escape"))
+	openUpload(t, page)
+	if text, err := page.Locator("#upload-result").TextContent(); err != nil || text != "" {
+		t.Errorf("message on reopening: %q, err %v; want none", text, err)
+	}
+}
+
 // htmx leaves 4xx responses out of the page unless told otherwise.
 func TestUploadErrorsAreShown(t *testing.T) {
 	_, page, _, _ := signedIn(t)
