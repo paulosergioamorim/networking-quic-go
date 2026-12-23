@@ -39,6 +39,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
 	addPlayerRoutes(protected, st)
+	addUploadRoutes(protected, st)
 	addPlaylistRoutes(protected, st)
 	addStatsRoutes(protected, st)
 	addLogoutRoute(protected, st)

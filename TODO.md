@@ -137,7 +137,7 @@ usuário (`-quota`).
 
 ### Tracer bullet
 
-- [ ] `POST /songs` (multipart, logado) sobre HTTP/3 grava o MP3; ele aparece em `GET /` e toca
+- [x] `POST /songs` (multipart, logado) sobre HTTP/3 grava o MP3; ele aparece em `GET /` e toca
 
 ### Validação (`internal/upload`)
 
