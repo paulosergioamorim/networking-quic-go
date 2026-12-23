@@ -215,9 +215,14 @@ code {
 	color: var(--smoke);
 }
 
-/* The number gives way to the play button when the row is hovered or focused. */
+/* The number gives way to the play button when the row is hovered or focused.
+   Until then the button is transparent, not display: none, which would take it
+   out of the tab order. */
 .play {
-	display: none;
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+	display: grid;
 	place-items: center;
 	width: 2rem;
 	height: 2rem;
@@ -240,7 +245,11 @@ code {
 .tracks tbody tr:focus-within .track-num { display: none; }
 
 .tracks tbody tr:hover .play,
-.tracks tbody tr:focus-within .play { display: grid; }
+.tracks tbody tr:focus-within .play {
+	position: static;
+	opacity: 1;
+	pointer-events: auto;
+}
 
 /* Playlists. */
 
