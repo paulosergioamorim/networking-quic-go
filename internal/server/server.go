@@ -18,27 +18,27 @@ var staticFS embed.FS
 // says otherwise.
 const defaultMaxUpload = 20 << 20
 
-type config struct {
+type handlerConfig struct {
 	hashParams auth.Params
 	maxUpload  int64
 }
 
 // Option changes a default of New.
-type Option func(*config)
+type Option func(*handlerConfig)
 
 // WithHashParams sets the argon2id cost of new and rehashed passwords.
 func WithHashParams(p auth.Params) Option {
-	return func(c *config) { c.hashParams = p }
+	return func(c *handlerConfig) { c.hashParams = p }
 }
 
 // WithMaxUpload sets the largest upload request accepted, in bytes. It counts
 // the whole body, so the file may be a few hundred bytes short of it.
 func WithMaxUpload(n int64) Option {
-	return func(c *config) { c.maxUpload = n }
+	return func(c *handlerConfig) { c.maxUpload = n }
 }
 
 func New(st *store.Store, opts ...Option) http.Handler {
-	cfg := config{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload}
+	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
