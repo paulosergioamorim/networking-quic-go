@@ -33,7 +33,7 @@ func TestAddConnSample(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := st.ConnSamples(ctx)
+	got, err := st.ConnSamples(ctx, 100)
 	if err != nil || !slices.Equal(got, []store.ConnSample{want}) {
 		t.Fatalf("ConnSamples: got %+v, err %v; want %+v", got, err, want)
 	}
@@ -57,7 +57,7 @@ func TestDeleteConnSamplesBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	samples, err := st.ConnSamples(ctx)
+	samples, err := st.ConnSamples(ctx, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +84,33 @@ func TestAddConnSampleWithinTheSameSecond(t *testing.T) {
 		}
 	}
 
-	samples, err := st.ConnSamples(ctx)
+	samples, err := st.ConnSamples(ctx, 100)
 	if err != nil || len(samples) != 1 || samples[0].BytesSent != 2 {
 		t.Fatalf("ConnSamples: got %+v, err %v; want only the second sample", samples, err)
+	}
+}
+
+func TestConnSamplesReturnsTheNewestFirst(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+	at := time.Unix(1_800_000_000, 0)
+	// Recorded out of order, so that insertion order does not pass for time order.
+	for _, offset := range []int{2, 1, 3} {
+		sample := store.ConnSample{ConnID: "c1", UserID: userID, Time: at.Add(time.Duration(offset) * time.Second)}
+		if err := st.AddConnSample(ctx, sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	samples, err := st.ConnSamples(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offsets []int
+	for _, s := range samples {
+		offsets = append(offsets, int(s.Time.Sub(at)/time.Second))
+	}
+	if want := []int{3, 2}; !slices.Equal(offsets, want) {
+		t.Fatalf("ConnSamples(2): got seconds %v, want %v", offsets, want)
 	}
 }

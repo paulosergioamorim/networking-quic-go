@@ -29,7 +29,7 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		samples, err := st.ConnSamples(context.Background())
+		samples, err := st.ConnSamples(context.Background(), 100)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestSamplingDiscardsOldSamples(t *testing.T) {
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		samples, err := st.ConnSamples(ctx)
+		samples, err := st.ConnSamples(ctx, 100)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -36,9 +36,10 @@ func (s *Store) AddConnSample(ctx context.Context, sample ConnSample) error {
 	return nil
 }
 
-// ConnSamples returns the recorded samples.
-func (s *Store) ConnSamples(ctx context.Context) ([]ConnSample, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+sampleColumns+` FROM conn_samples`)
+// ConnSamples returns up to limit samples, the newest first.
+func (s *Store) ConnSamples(ctx context.Context, limit int) ([]ConnSample, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+sampleColumns+` FROM conn_samples
+		ORDER BY ts DESC, conn_id LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list samples: %w", err)
 	}
