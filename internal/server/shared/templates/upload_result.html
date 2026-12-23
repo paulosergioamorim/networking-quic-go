@@ -1,4 +1,4 @@
-<p role="status">{{if .Added}}Adicionada: {{else}}Já estava no catálogo: {{end}}{{.Song.Title}}{{with .Song.Artist}} — {{.}}{{end}}</p>
+<p>{{if .Added}}Adicionada: {{else}}Já estava no catálogo: {{end}}{{.Song.Title}}{{with .Song.Artist}} — {{.}}{{end}}</p>
 {{if .Added}}
 	<template>
 		<tbody hx-swap-oob="beforeend:#songs">
