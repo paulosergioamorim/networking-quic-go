@@ -36,6 +36,16 @@ code {
 	background: var(--wing);
 }
 
+/* For screen readers only. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 /* Off screen until the first Tab reaches it. */
 .skip-link {
 	position: absolute;

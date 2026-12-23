@@ -10,6 +10,7 @@
 		<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">
 			{{if .Conns}}
 				<table class="tracks">
+					<caption class="visually-hidden">Conexões ativas agora</caption>
 					<thead>
 						<tr>
 							<th scope="col">Usuário</th>
@@ -37,6 +38,7 @@
 			<h2>Histórico</h2>
 			{{if .History}}
 				<table class="tracks">
+					<caption class="visually-hidden">Histórico de amostras</caption>
 					<thead>
 						<tr>
 							<th scope="col">Horário</th>

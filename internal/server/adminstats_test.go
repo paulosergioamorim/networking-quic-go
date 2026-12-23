@@ -35,6 +35,9 @@ func TestAdminStatsListsActiveConnections(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /admin/stats as admin: got %d, want 200", code)
 	}
+	if !strings.Contains(body, `<caption class="visually-hidden">Conexões ativas agora</caption>`) {
+		t.Error("the table of connections has no caption")
+	}
 	for _, user := range []string{"ana", "bruno"} {
 		if !connectionRow(user).MatchString(body) {
 			t.Errorf("GET /admin/stats lacks the connection of %s:\n%s", user, body)
@@ -193,6 +196,9 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	row := func(clock, sent string) string {
 		return `<td>09/03 ` + clock + `</td>\s*<td>tester</td>\s*<td>ABCDEFGH</td>\s*` +
 			`<td>1\.50 ms</td>\s*<td>` + sent + `</td>\s*<td>333</td>\s*<td>4</td>`
+	}
+	if !strings.Contains(body(), `<caption class="visually-hidden">Histórico de amostras</caption>`) {
+		t.Error("the history table has no caption")
 	}
 	newestFirst := regexp.MustCompile(`(?s)` + row("14:05:07", "222") + `.*` + row("14:05:06", "111"))
 	if got := body(); !newestFirst.MatchString(got) {

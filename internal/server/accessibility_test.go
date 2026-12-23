@@ -69,3 +69,11 @@ func TestAddButtonNamesTheSong(t *testing.T) {
 		t.Error("the add button does not name its song")
 	}
 }
+
+func TestTablesHaveCaptions(t *testing.T) {
+	for path, caption := range map[string]string{"/": "Músicas", "/playlists/1": "Faixas"} {
+		if !strings.Contains(signedInPage(t, path), `<caption class="visually-hidden">`+caption+`</caption>`) {
+			t.Errorf("GET %s: table has no caption %q", path, caption)
+		}
+	}
+}
