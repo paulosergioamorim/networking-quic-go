@@ -98,6 +98,7 @@ semáforo), sessões no `store`.
 
 - [x] Tocar a playlist a partir da faixa k: o player traz a próxima faixa no `hx-get` do `ended`
 - [x] `ended` na última faixa para (sem loop)
+- [x] No catálogo, `ended` toca a música seguinte da lista e para na última
 - [x] Navegar entre páginas não troca o player
 - [x] Player próprio: tocar/pausar, posição e volume, que se mantém de uma faixa para outra
 - [x] Sessão expirada numa requisição do htmx leva à tela de login (`HX-Redirect`)

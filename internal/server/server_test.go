@@ -524,3 +524,27 @@ func withSession(t *testing.T, h http.Handler) http.Handler {
 		h.ServeHTTP(w, r)
 	})
 }
+
+func TestPlayerAdvancesThroughTheCatalog(t *testing.T) {
+	st, first := storeWithSong(t, []byte("ID3\x04first"))
+	audio := "ID3\x04second"
+	second, _, err := st.AddSong(context.Background(),
+		store.Song{Title: "t2", Artist: "a", Mime: "audio/mpeg"}, strings.NewReader(audio), int64(len(audio)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := withSession(t, server.New(st))
+	player := func(id int64) string {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player?song=%d", id), nil))
+		return rec.Body.String()
+	}
+
+	next := fmt.Sprintf(`hx-get="/player?song=%d" hx-trigger="ended" hx-swap="outerHTML"`, second)
+	if body := player(first); !strings.Contains(body, next) {
+		t.Errorf("player of the first song lacks %s:\n%s", next, body)
+	}
+	if body := player(second); strings.Contains(body, `hx-trigger="ended"`) {
+		t.Errorf("player of the last song asks for more:\n%s", body)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -24,9 +25,9 @@ type playerData struct {
 	Next string // path of the player to swap in when this song ends, if any
 }
 
-// player answers ?song={id} with that song, and ?playlist={id}&position={n}
-// with the track at that position, which asks for the following one when it
-// ends, unless it is the last.
+// player answers ?song={id} with that song of the catalog, and
+// ?playlist={id}&position={n} with the track at that position. Either asks for
+// the following one when it ends, unless it is the last.
 func player(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var data playerData
@@ -48,14 +49,26 @@ func player(st *store.Store) http.HandlerFunc {
 	}
 }
 
-// catalogSong is the song the query names. A malformed id is not found.
+// catalogSong is the song the query names, followed by the next one in the order
+// the catalog lists them. A malformed id is not found.
 func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("song"), 10, 64)
 	if err != nil {
 		return playerData{}, store.ErrNotFound
 	}
-	song, err := st.Song(r.Context(), id)
-	return playerData{Song: song}, err
+	songs, err := st.Songs(r.Context())
+	if err != nil {
+		return playerData{}, err
+	}
+	i := slices.IndexFunc(songs, func(s store.Song) bool { return s.ID == id })
+	if i < 0 {
+		return playerData{}, store.ErrNotFound
+	}
+	data := playerData{Song: songs[i]}
+	if i+1 < len(songs) {
+		data.Next = fmt.Sprintf("/player?song=%d", songs[i+1].ID)
+	}
+	return data, nil
 }
 
 // playlistTrack is the track the query names, in a playlist of the user. A

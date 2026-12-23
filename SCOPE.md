@@ -79,7 +79,8 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 
 ### Playlists
 - Privadas: só o dono vê e edita.
-- Reprodução em sequência: `hx-trigger="ended"` no `<audio>` busca a próxima faixa.
+- Reprodução em sequência, nas playlists e no catálogo: `hx-trigger="ended"` no `<audio>`
+  busca a próxima faixa e para na última.
 - O player fica fora da região trocada pelo htmx, para a música não parar ao navegar.
 
 ### Métricas de rede
