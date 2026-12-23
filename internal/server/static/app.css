@@ -164,8 +164,8 @@ code {
 	margin: 0 0 2rem;
 }
 .open-upload svg {
-	width: 1.25rem;
-	height: 1.25rem;
+	width: 1.5rem;
+	height: 1.5rem;
 }
 
 .modal {
@@ -378,8 +378,8 @@ code {
 	width: 2rem;
 	height: 2rem;
 	padding: 0;
-	border: 0;
-	border-radius: 50%; /* shapes the focus ring */
+	border: 1px solid var(--smoke);
+	border-radius: 50%;
 	color: var(--smoke);
 	background: none;
 	cursor: pointer;
@@ -390,7 +390,10 @@ code {
 	height: 100%;
 }
 
-.add-button:hover { color: var(--chalk); }
+.add-button:hover {
+	border-color: var(--chalk);
+	color: var(--chalk);
+}
 
 /* Centred, as popovers are by default, unless it can sit by its button. */
 .add-menu {

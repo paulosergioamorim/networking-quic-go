@@ -73,6 +73,14 @@ func TestAddButtonNamesTheSong(t *testing.T) {
 	}
 }
 
+// The buttons that use the icon bring their own outline.
+func TestAddIconIsOnlyThePlus(t *testing.T) {
+	icon := signedInPage(t, "/static/add.svg")
+	if !strings.Contains(icon, "<path ") || strings.Contains(icon, "<circle") {
+		t.Errorf("add icon: got %q, want the plus alone", icon)
+	}
+}
+
 func TestAddMenuIsADialog(t *testing.T) {
 	if !strings.Contains(signedInPage(t, "/"), `<dialog id="add-to-1" class="add-menu" popover aria-label="Playlists para Primeira">`) {
 		t.Error("the playlists of a song are not in a dialog element")
