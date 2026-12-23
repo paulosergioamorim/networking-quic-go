@@ -117,3 +117,33 @@ func mp3Audio() []byte {
 	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
 	return bytes.Repeat(frame, 4)
 }
+
+func TestUploadOverSizeLimitRejected(t *testing.T) {
+	tests := []struct {
+		name  string
+		opts  []server.Option
+		audio []byte
+	}{
+		{"configured limit", []server.Option{server.WithMaxUpload(1000)}, mp3Audio()},
+		{"default of 20 MiB", nil, bytes.Repeat(mp3Audio(), 20<<20/len(mp3Audio())+1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			st := newStore(t)
+			h := withSession(t, server.New(st, tt.opts...))
+			body, contentType := uploadForm(t, "big.mp3", tt.audio)
+			req := httptest.NewRequest(http.MethodPost, "/songs", body)
+			req.Header.Set("Content-Type", contentType)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			songs, err := st.Songs(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != http.StatusRequestEntityTooLarge || len(songs) != 0 {
+				t.Fatalf("POST /songs: got %d and songs %+v, want 413 and none", rec.Code, songs)
+			}
+		})
+	}
+}

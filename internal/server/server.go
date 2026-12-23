@@ -14,7 +14,14 @@ import (
 //go:embed static
 var staticFS embed.FS
 
-type config struct{ hashParams auth.Params }
+// defaultMaxUpload is the largest upload request accepted unless WithMaxUpload
+// says otherwise.
+const defaultMaxUpload = 20 << 20
+
+type config struct {
+	hashParams auth.Params
+	maxUpload  int64
+}
 
 // Option changes a default of New.
 type Option func(*config)
@@ -24,8 +31,14 @@ func WithHashParams(p auth.Params) Option {
 	return func(c *config) { c.hashParams = p }
 }
 
+// WithMaxUpload sets the largest upload request accepted, in bytes. It counts
+// the whole body, so the file may be a few hundred bytes short of it.
+func WithMaxUpload(n int64) Option {
+	return func(c *config) { c.maxUpload = n }
+}
+
 func New(st *store.Store, opts ...Option) http.Handler {
-	cfg := config{hashParams: auth.DefaultParams}
+	cfg := config{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -39,7 +52,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	addAuthRoutes(public, st, cfg.hashParams)
 	addCatalogRoutes(protected, st)
 	addPlayerRoutes(protected, st)
-	addUploadRoutes(protected, st)
+	addUploadRoutes(protected, st, cfg.maxUpload)
 	addPlaylistRoutes(protected, st)
 	addStatsRoutes(protected, st)
 	addLogoutRoute(protected, st)
