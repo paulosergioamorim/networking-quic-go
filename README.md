@@ -228,5 +228,5 @@ make stress K6_ARGS='--vus 1 --iterations 5'   # só confere se o script roda
 `BASE` muda o endereço (padrão `https://localhost:8443`) e `SONG`, o id da música. O k6
 fala HTTP/2, não HTTP/3, então o teste mede a aplicação, não o QUIC.
 
-> O schema ainda não tem migrações. Se um `music.db` antigo der erro de coluna, apague-o
-> e importe as músicas de novo.
+> O schema não tem migrações. Se um `.db` antigo der incompatibilidade com o schema atual,
+adotar manualmente uma estratégia de migração.
