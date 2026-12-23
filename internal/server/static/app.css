@@ -335,17 +335,22 @@ code {
 .tracks .col-add { width: 1%; white-space: nowrap; }
 
 .add-button {
+	display: grid;
+	place-items: center;
 	width: 2rem;
 	height: 2rem;
 	padding: 0;
 	border: 1px solid var(--smoke);
 	border-radius: 50%;
-	font: inherit;
-	font-size: 1.25rem;
-	line-height: 1;
 	color: var(--smoke);
 	background: none;
 	cursor: pointer;
+}
+
+.add-button svg {
+	width: 0.875rem;
+	height: 0.875rem;
+	fill: currentColor;
 }
 
 .add-button:hover {

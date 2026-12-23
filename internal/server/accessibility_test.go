@@ -64,9 +64,9 @@ func signedInPage(t *testing.T, path string) string {
 	return rec.Body.String()
 }
 
-// Every row has a "+", so the name has to say what it adds.
+// Every row has the same icon button, so the name has to say what it adds.
 func TestAddButtonNamesTheSong(t *testing.T) {
-	if !strings.Contains(signedInPage(t, "/"), `aria-label="Adicionar Primeira à playlist">+</button>`) {
+	if !strings.Contains(signedInPage(t, "/"), `aria-label="Adicionar Primeira à playlist">`+"\n\t\t\t\t\t"+`<svg viewBox="0 0 16 16" aria-hidden="true">`) {
 		t.Error("the add button does not name its song")
 	}
 }

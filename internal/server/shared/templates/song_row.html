@@ -16,7 +16,9 @@
 		<td class="col-time">{{duration .Duration}}</td>
 		{{if .Playlists}}
 			<td class="col-add">
-				<button type="button" class="add-button" popovertarget="add-to-{{.ID}}" aria-label="Adicionar {{.Title}} à playlist">+</button>
+				<button type="button" class="add-button" popovertarget="add-to-{{.ID}}" aria-label="Adicionar {{.Title}} à playlist">
+					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5z"/></svg>
+				</button>
 				<div id="add-to-{{.ID}}" class="add-menu" popover role="dialog" aria-label="Playlists para {{.Title}}">
 					<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
 						{{range .Playlists}}
