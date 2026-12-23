@@ -5,6 +5,8 @@ package e2e
 import (
 	"fmt"
 	"testing"
+
+	"github.com/mxschmitt/playwright-go"
 )
 
 // The sidebar is not swapped when htmx changes pages, so the script has to move
@@ -64,5 +66,57 @@ func TestGoingBackFocusesTheHeading(t *testing.T) {
 	if err != nil {
 		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
 		t.Fatalf("after Back the focus is on %v: %v", got, err)
+	}
+}
+
+// On a phone the sections would push the page wider than the screen.
+func TestNarrowScreensPutTheNavigationInAMenu(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, page.SetViewportSize(375, 667))
+	must(t, goTo(page, "/"))
+
+	menu := page.Locator(`button:has-text("Menu")`)
+	link := page.Locator(`.nav a[href="/playlists"]`)
+	logout := page.Locator(".logout button")
+	for _, hidden := range []bool{true, false} {
+		for name, l := range map[string]playwright.Locator{"Playlists": link, "Sair": logout} {
+			visible, err := l.IsVisible()
+			must(t, err)
+			if visible == hidden {
+				t.Fatalf("%s visible = %v with the menu closed = %v", name, visible, hidden)
+			}
+		}
+		if hidden {
+			must(t, menu.Click())
+		}
+	}
+
+	// htmx swaps the content alone, so nothing else would close the menu.
+	must(t, link.Click())
+	must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
+	if err := link.WaitFor(playwright.LocatorWaitForOptions{State: playwright.WaitForSelectorStateHidden}); err != nil {
+		t.Fatalf("the menu stayed open over the next page: %v", err)
+	}
+
+	width, err := page.Evaluate(`document.documentElement.scrollWidth`)
+	must(t, err)
+	if width != 375 {
+		t.Errorf("page is %v px wide on a 375 px screen", width)
+	}
+	height, err := page.Locator(".sidebar").Evaluate(`bar => bar.offsetHeight`, nil)
+	must(t, err)
+	if height.(int) > 100 {
+		t.Errorf("the top bar is %v px tall", height)
+	}
+
+	// With room for it the sidebar is all there, and there is no menu to open.
+	must(t, page.SetViewportSize(1280, 720))
+	for name, want := range map[string]bool{"Menu": false, "Playlists": true, "Sair": true} {
+		l := map[string]playwright.Locator{"Menu": menu, "Playlists": link, "Sair": logout}[name]
+		visible, err := l.IsVisible()
+		must(t, err)
+		if visible != want {
+			t.Errorf("on a wide screen %s visible = %v, want %v", name, visible, want)
+		}
 	}
 }

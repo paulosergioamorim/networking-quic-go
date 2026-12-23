@@ -2,6 +2,8 @@
 // page is showing.
 for (const moved of ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:historyRestore"]) {
 	document.addEventListener(moved, () => {
+		// On narrow screens the links are in a popover, which would stay open.
+		document.querySelector("#menu:popover-open")?.hidePopover();
 		const links = [...document.querySelectorAll(".nav a")];
 		// A page under a section, like /playlists/3, belongs to it.
 		const section = links

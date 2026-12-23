@@ -20,15 +20,21 @@
 	<a class="skip-link" href="#content">Pular para o conteúdo</a>
 	<nav class="sidebar" aria-label="Principal">
 		<a class="wordmark" href="/" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">quic fm</a>
-		<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
-			<li><a href="/"{{if eq .Current "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
-			<li><a href="/playlists"{{if eq .Current "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
-			<li><a href="/stats"{{if eq .Current "stats"}} aria-current="page"{{end}}>Conexão</a></li>
-			{{if .Admin}}
-				<li><a href="/admin/stats"{{if eq .Current "admin_stats"}} aria-current="page"{{end}}>Conexões ativas</a></li>
-			{{end}}
-		</ul>
-		<form method="post" action="/logout" class="logout"><button>Sair</button></form>
+		<button type="button" class="menu-button" popovertarget="menu">
+			<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+			<span class="visually-hidden">Menu</span>
+		</button>
+		<div id="menu" class="menu" popover>
+			<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
+				<li><a href="/"{{if eq .Current "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
+				<li><a href="/playlists"{{if eq .Current "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
+				<li><a href="/stats"{{if eq .Current "stats"}} aria-current="page"{{end}}>Conexão</a></li>
+				{{if .Admin}}
+					<li><a href="/admin/stats"{{if eq .Current "admin_stats"}} aria-current="page"{{end}}>Conexões ativas</a></li>
+				{{end}}
+			</ul>
+			<form method="post" action="/logout" class="logout"><button>Sair</button></form>
+		</div>
 	</nav>
 {{end}}
 

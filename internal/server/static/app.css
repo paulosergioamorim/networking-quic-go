@@ -124,6 +124,22 @@ code {
 
 .logout button:hover { color: var(--chalk); }
 
+/* A popover only on narrow screens: wider ones show it as part of the sidebar. */
+.menu {
+	position: static;
+	display: block;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	color: inherit;
+	background: none;
+}
+
+.menu-button { display: none; }
+
 .stage {
 	min-width: 0;
 	padding: clamp(1.5rem, 4vw, 3rem);
@@ -843,25 +859,60 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 
 .btn-secondary:hover { border-color: var(--chalk); }
 
-/* Narrow screens: the sidebar becomes a top bar; the play bar stacks. */
+/* Narrow screens: the sidebar becomes a top bar with a menu; the play bar stacks. */
 
 @media (max-width: 48rem) {
 	:root { --playbar-h: 8rem; }
 
-	.app { grid-template-columns: 1fr; }
+	/* Otherwise the two rows share the spare height and the bar stretches. */
+	.app {
+		grid-template-columns: 1fr;
+		grid-template-rows: auto 1fr;
+	}
 
 	.sidebar {
 		display: flex;
 		align-items: center;
-		gap: 1.5rem;
+		justify-content: space-between;
 		padding: 0.75rem 1rem;
 	}
 
 	.wordmark { margin: 0; }
 
-	.nav { display: flex; }
+	.menu-button {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		color: var(--chalk);
+		background: none;
+		cursor: pointer;
+	}
 
-	.logout { margin-left: auto; }
+	.menu-button svg {
+		width: 1.5rem;
+		height: 1.5rem;
+		stroke: currentColor;
+		stroke-width: 1.5;
+		stroke-linecap: round;
+	}
+
+	.menu:not(:popover-open) { display: none; }
+
+	.menu:popover-open {
+		position: fixed;
+		inset: 4.5rem 0.5rem auto auto;
+		width: 14rem;
+		padding: 0.5rem;
+		border: 1px solid var(--smoke);
+		border-radius: var(--radius-panel);
+		background: var(--wing);
+	}
+
+	.menu .nav a[aria-current="page"] { background: var(--stage); }
 
 	.playbar {
 		grid-template-columns: 1fr;
