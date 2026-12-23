@@ -83,3 +83,40 @@ func TestPlayerControls(t *testing.T) {
 	until("next song", `audio.duration === 31 && audio.volume === 0.25 && audio.muted`)
 	until("next song's length", `document.querySelector(".time.total").textContent === "0:31"`)
 }
+
+func TestNextButton(t *testing.T) {
+	st, page, _, _ := signedIn(t)
+	for i, title := range []string{"first", "second"} {
+		audio := silentWAV(30 + i)
+		_, _, err := st.AddSong(context.Background(), store.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+		must(t, err)
+	}
+	must(t, goTo(page, "/"))
+	next := page.Locator(`.transport button[aria-label="Próxima"]`)
+	wantDisabled := func(step string, want bool) {
+		t.Helper()
+		if disabled, err := next.IsDisabled(); err != nil || disabled != want {
+			t.Fatalf("%s: next button disabled %v, err %v; want %v", step, disabled, err, want)
+		}
+	}
+	playing := func(title string) {
+		t.Helper()
+		_, err := page.WaitForFunction(
+			`title => document.querySelector(".now-title")?.textContent === title && !document.querySelector("#player").paused`,
+			title)
+		must(t, err)
+	}
+
+	must(t, next.WaitFor())
+	wantDisabled("nothing to play", true)
+
+	row := page.Locator("tbody tr").First()
+	must(t, row.Hover())
+	must(t, row.Locator(".play").Click())
+	playing("first")
+	wantDisabled("first song", false)
+
+	must(t, next.Click())
+	playing("second")
+	wantDisabled("last song", true)
+}

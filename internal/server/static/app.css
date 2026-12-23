@@ -444,6 +444,32 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 .is-playing .toggle .icon-play { display: none; }
 .is-playing .toggle .icon-pause { display: block; }
 
+.next {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	cursor: pointer;
+	color: var(--chalk);
+	background: none;
+}
+
+.next:disabled {
+	cursor: default;
+	color: var(--smoke);
+	opacity: 0.5;
+}
+
+.next svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: currentColor;
+}
+
 .time {
 	min-width: 2.75rem;
 	font-size: 0.8125rem;

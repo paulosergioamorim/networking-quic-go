@@ -26,6 +26,8 @@
 		toggle.disabled = !audio.getAttribute("src");
 		toggle.setAttribute("aria-label", audio.paused ? "Tocar" : "Pausar");
 		bar.classList.toggle("is-playing", !audio.paused);
+		// Only a song with another after it asks for that one when it ends.
+		bar.querySelector(".next").disabled = !audio.hasAttribute("hx-get");
 
 		const seek = bar.querySelector(".seek");
 		seek.disabled = !loaded;
@@ -67,6 +69,9 @@
 			} else {
 				audio.pause();
 			}
+		} else if (event.target.closest(".next")) {
+			// Skipping is ending early, as far as htmx is concerned.
+			htmx.trigger(audio, "ended");
 		} else if (event.target.closest(".mute")) {
 			volume.muted = audio.muted = !audio.muted;
 		}
