@@ -359,3 +359,45 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 		t.Fatalf("got songs %+v, want the two within the quota", songs)
 	}
 }
+
+func TestCatalogOffersUpload(t *testing.T) {
+	// An empty catalog, which still needs the table the first upload appends to.
+	h := withSession(t, server.New(newStore(t)))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+
+	for _, want := range []string{
+		`hx-post="/songs"`, `hx-encoding="multipart/form-data"`, `hx-target="#upload-result"`,
+		`id="upload-result"`, `name="title"`, `name="artist"`, `name="file"`, `<tbody id="songs">`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET / body lacks %s", want)
+		}
+	}
+}
+
+func TestUploadAppendsTheCatalogRow(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+	send := func() string {
+		body, contentType := uploadForm(t, "Night Drive.mp3", mp3Audio())
+		req := httptest.NewRequest(http.MethodPost, "/songs", body)
+		req.Header.Set("Content-Type", contentType)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+
+	// htmx appends these out of band, leaving the rest of the page, and the
+	// player, as they are.
+	added := send()
+	for _, want := range []string{`<tbody hx-swap-oob="beforeend:#songs">`, `aria-label="Tocar Night Drive"`, "1 música<"} {
+		if !strings.Contains(added, want) {
+			t.Errorf("response lacks %s:\n%s", want, added)
+		}
+	}
+	if again := send(); strings.Contains(again, "hx-swap-oob") {
+		t.Errorf("a song already listed is appended again:\n%s", again)
+	}
+}

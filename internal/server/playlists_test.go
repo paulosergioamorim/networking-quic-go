@@ -166,7 +166,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 	if !strings.Contains(catalog, `hx-post="`+path+`"`) || !strings.Contains(catalog, option) {
 		t.Errorf("ana's catalog offers no way to add to the playlist: %q", catalog)
 	}
-	if others := send(bia, http.MethodGet, "/", nil).Body.String(); strings.Contains(others, "Rock de estrada") || strings.Contains(others, "hx-post") {
+	if others := send(bia, http.MethodGet, "/", nil).Body.String(); strings.Contains(others, "Rock de estrada") || strings.Contains(others, `hx-post="`+path+`"`) {
 		t.Errorf("bia's catalog, with no playlists of her own: %q", others)
 	}
 

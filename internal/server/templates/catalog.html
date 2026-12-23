@@ -6,57 +6,33 @@
 	<main id="content" class="stage" hx-history-elt>
 		<header class="stage-header">
 			<h1>Catálogo</h1>
-			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>
+			<p class="stage-meta" id="song-count">{{template "song-count" (len .Songs)}}</p>
 		</header>
-		{{if .Songs}}
-			<table class="tracks">
-				<thead>
-					<tr>
-						<th scope="col" class="col-num">#</th>
-						<th scope="col">Título</th>
-						<th scope="col" class="col-time">Duração</th>
-						{{if .Playlists}}
-							<th scope="col" class="col-add">Playlist</th>
-						{{end}}
-					</tr>
-				</thead>
-				<tbody>
-					{{range $i, $s := .Songs}}
-						<tr>
-							<td class="col-num">
-								<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player?song={{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
-									<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
-								</button>
-							</td>
-							<td>
-								{{if $.Nav.Admin}}
-									<input class="inline-edit track-title" name="title" value="{{.Title}}" aria-label="Título da música {{.ID}}" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
-									<input class="inline-edit track-artist" name="artist" value="{{.Artist}}" aria-label="Artista da música {{.ID}}" placeholder="Sem artista" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
-								{{else}}
-									<span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span>
-								{{end}}
-							</td>
-							<td class="col-time">{{duration .Duration}}</td>
-							{{if $.Playlists}}
-								<td class="col-add">
-									<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
-										<select name="playlist" aria-label="Playlist para {{.Title}}">
-											{{range $.Playlists}}
-												<option value="{{.ID}}">{{.Name}}</option>
-											{{end}}
-										</select>
-										<button>Adicionar</button>
-										<output></output>
-									</form>
-								</td>
-							{{end}}
-						</tr>
+		<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.successful) this.reset()">
+			<label>Arquivo MP3<input type="file" name="file" accept=".mp3,audio/mpeg" required></label>
+			<label>Título (opcional)<input name="title" autocomplete="off"></label>
+			<label>Artista (opcional)<input name="artist" autocomplete="off"></label>
+			<button class="btn-secondary">Enviar</button>
+			<div id="upload-result"></div>
+		</form>
+		<table class="tracks">
+			<thead>
+				<tr>
+					<th scope="col" class="col-num">#</th>
+					<th scope="col">Título</th>
+					<th scope="col" class="col-time">Duração</th>
+					{{if .Playlists}}
+						<th scope="col" class="col-add">Playlist</th>
 					{{end}}
-				</tbody>
-			</table>
-		{{else}}
-			<p class="empty">Nenhuma música no catálogo ainda. Importe um diretório de MP3 com <code>server import &lt;dir&gt;</code>.</p>
-		{{end}}
+				</tr>
+			</thead>
+			<tbody id="songs">
+				{{range .Rows}}
+					{{template "song-row" .}}
+				{{end}}
+			</tbody>
+		</table>
+		<p class="empty">Nenhuma música no catálogo ainda. Envie um MP3 ou importe um diretório com <code>server import &lt;dir&gt;</code>.</p>
 	</main>
 	{{- template "playbar"}}
 </body>

@@ -1,1 +1,9 @@
 <p role="status">{{if .Added}}Adicionada: {{else}}Já estava no catálogo: {{end}}{{.Song.Title}}{{with .Song.Artist}} — {{.}}{{end}}</p>
+{{if .Added}}
+	<template>
+		<tbody hx-swap-oob="beforeend:#songs">
+			{{template "song-row" .Row}}
+		</tbody>
+	</template>
+	<p class="stage-meta" id="song-count" hx-swap-oob="true">{{template "song-count" .Row.Number}}</p>
+{{end}}

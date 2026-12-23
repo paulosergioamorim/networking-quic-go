@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"slices"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -30,11 +31,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
-			code := http.StatusOK
-			if result.Added {
-				code = http.StatusCreated
-			}
-			renderStatus(w, code, "upload_result.html", result)
+			uploaded(w, r, st, result)
 		case errors.As(err, &tooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
 		case errors.Is(err, store.ErrQuotaExceeded):
@@ -55,6 +52,7 @@ var errNoFile = errors.New("no file in the form")
 type uploadResult struct {
 	Song  store.Song // as the catalog holds it
 	Added bool       // false if it was there already
+	Row   songRow    // of the song in the catalog; only if Added
 }
 
 // addUpload reads the whole form before adding the file, so that the title and
@@ -101,6 +99,27 @@ func addUpload(ctx context.Context, st *store.Store, userID, quota int64, form *
 	}
 	song, err := st.Song(ctx, id)
 	return uploadResult{Song: song, Added: added}, err
+}
+
+// uploaded answers a successful upload, with the new row of the catalog if the
+// song was added.
+func uploaded(w http.ResponseWriter, r *http.Request, st *store.Store, result uploadResult) {
+	if !result.Added {
+		render(w, "upload_result.html", result)
+		return
+	}
+	page, err := loadCatalog(r, st)
+	if err != nil {
+		serverError(w, "upload", err)
+		return
+	}
+	i := slices.IndexFunc(page.Songs, func(s store.Song) bool { return s.ID == result.Song.ID })
+	if i < 0 {
+		serverError(w, "upload", fmt.Errorf("song %d: %w", result.Song.ID, store.ErrNotFound))
+		return
+	}
+	result.Row = page.Rows()[i]
+	renderStatus(w, http.StatusCreated, "upload_result.html", result)
 }
 
 func uploadError(w http.ResponseWriter, code int, msg string) {

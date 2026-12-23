@@ -1,0 +1,33 @@
+{{define "song-row" -}}
+	<tr>
+		<td class="col-num">
+			<span class="track-num">{{.Number}}</span><button class="play" hx-get="/player?song={{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+			</button>
+		</td>
+		<td>
+			{{if .Admin}}
+				<input class="inline-edit track-title" name="title" value="{{.Title}}" aria-label="Título da música {{.ID}}" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
+				<input class="inline-edit track-artist" name="artist" value="{{.Artist}}" aria-label="Artista da música {{.ID}}" placeholder="Sem artista" autocomplete="off" hx-patch="/admin/songs/{{.ID}}" hx-trigger="change" hx-swap="none">
+			{{else}}
+				<span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span>
+			{{end}}
+		</td>
+		<td class="col-time">{{duration .Duration}}</td>
+		{{if .Playlists}}
+			<td class="col-add">
+				<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
+					<select name="playlist" aria-label="Playlist para {{.Title}}">
+						{{range .Playlists}}
+							<option value="{{.ID}}">{{.Name}}</option>
+						{{end}}
+					</select>
+					<button>Adicionar</button>
+					<output></output>
+				</form>
+			</td>
+		{{end}}
+	</tr>
+{{- end}}
+
+{{define "song-count"}}{{.}} {{if eq . 1}}música{{else}}músicas{{end}}{{end}}
