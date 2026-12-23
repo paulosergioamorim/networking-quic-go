@@ -3,7 +3,7 @@
 {{- template "head" .Name}}
 <body class="app">
 	{{- template "sidebar" .Nav}}
-	<main id="content" class="stage" hx-history-elt>
+	<main id="content" class="stage" tabindex="-1" hx-history-elt>
 		<header class="stage-header">
 			<h1>
 				<input class="title-input inline-edit" name="name" value="{{.Name}}" aria-label="Nome da playlist" title="Clique para renomear" autocomplete="off" hx-put="/playlists/{{.ID}}" hx-trigger="change" hx-target="#content" hx-select="#content" hx-swap="outerHTML">

@@ -184,3 +184,22 @@ func TestCreatingAPlaylistKeepsTheFocus(t *testing.T) {
 		t.Fatalf("after creating the focus is on %v: %v", got, err)
 	}
 }
+
+func TestSkipLinkJumpsToTheContent(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/playlists"))
+
+	must(t, page.Keyboard().Press("Tab"))
+	first, err := page.Evaluate(`document.activeElement.textContent`)
+	must(t, err)
+	if first != "Pular para o conteúdo" {
+		t.Fatalf("first Tab stop is %q, want the skip link", first)
+	}
+	must(t, page.Keyboard().Press("Enter"))
+	must(t, page.Keyboard().Press("Tab"))
+	inContent, err := page.Evaluate(`!!document.activeElement.closest("#content")`)
+	must(t, err)
+	if inContent != true {
+		t.Error("Tab after the skip link did not land in the content")
+	}
+}

@@ -36,6 +36,24 @@ code {
 	background: var(--wing);
 }
 
+/* Off screen until the first Tab reaches it. */
+.skip-link {
+	position: absolute;
+	top: 0.5rem;
+	left: 0.5rem;
+	z-index: 1;
+	padding: 0.5rem 0.75rem;
+	border-radius: 6px;
+	font-weight: 600;
+	color: var(--ink);
+	background: var(--amber);
+}
+
+.skip-link:not(:focus) {
+	clip-path: inset(50%);
+	pointer-events: none;
+}
+
 /* App shell: sidebar and stage above a fixed play bar. */
 
 .app {

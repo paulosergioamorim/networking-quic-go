@@ -3,7 +3,7 @@
 {{- template "head" "Catálogo"}}
 <body class="app">
 	{{- template "sidebar" .Nav}}
-	<main id="content" class="stage" hx-history-elt>
+	<main id="content" class="stage" tabindex="-1" hx-history-elt>
 		<header class="stage-header">
 			<h1>Catálogo</h1>
 			<p class="stage-meta" id="song-count">{{template "song-count" (len .Songs)}}</p>
