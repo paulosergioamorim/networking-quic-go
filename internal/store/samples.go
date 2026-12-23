@@ -20,9 +20,10 @@ type ConnSample struct {
 const sampleColumns = `conn_id, user_id, ts, min_rtt_us, latest_rtt_us, srtt_us, rttvar_us,
 	bytes_sent, bytes_received, bytes_lost, packets_sent, packets_received, packets_lost`
 
-// AddConnSample records sample, to the second and the microsecond.
+// AddConnSample records sample, to the second and the microsecond. It replaces
+// an earlier one of the same connection and second.
 func (s *Store) AddConnSample(ctx context.Context, sample ConnSample) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO conn_samples (`+sampleColumns+`)
+	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO conn_samples (`+sampleColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sample.ConnID, sample.UserID, sample.Time.Unix(),
 		sample.MinRTT.Microseconds(), sample.LatestRTT.Microseconds(),

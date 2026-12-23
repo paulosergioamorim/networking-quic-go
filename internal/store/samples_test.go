@@ -70,3 +70,22 @@ func TestDeleteConnSamplesBefore(t *testing.T) {
 		t.Fatalf("samples left: %v, want %v", left, want)
 	}
 }
+
+// Time is kept to the second, so a short sampling interval repeats it.
+func TestAddConnSampleWithinTheSameSecond(t *testing.T) {
+	st, userID := storeWithUser(t)
+	ctx := context.Background()
+	at := time.Unix(1_800_000_000, 0)
+
+	for _, sent := range []uint64{1, 2} {
+		sample := store.ConnSample{ConnID: "c1", UserID: userID, Time: at, BytesSent: sent}
+		if err := st.AddConnSample(ctx, sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	samples, err := st.ConnSamples(ctx)
+	if err != nil || len(samples) != 1 || samples[0].BytesSent != 2 {
+		t.Fatalf("ConnSamples: got %+v, err %v; want only the second sample", samples, err)
+	}
+}
