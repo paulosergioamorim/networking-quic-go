@@ -15,7 +15,7 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
-func TestAddLeavesNoSpoolFile(t *testing.T) {
+func TestNoSpoolFileLeft(t *testing.T) {
 	// One silent MPEG-1 Layer III frame, 128 kbit/s at 44.1 kHz.
 	mp3 := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
 
@@ -38,17 +38,20 @@ func TestAddLeavesNoSpoolFile(t *testing.T) {
 			spool := t.TempDir()
 			t.Setenv("TMPDIR", spool)
 
-			err = upload.Add(context.Background(), st, "song.mp3", tt.content)
+			file, err := upload.Receive("song.mp3", tt.content)
+			if err == nil {
+				err = errors.Join(file.Add(context.Background(), st, "", ""), file.Close())
+			}
 
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("Add: got err %v, want error %t", err, tt.wantErr)
+				t.Fatalf("upload: got err %v, want error %t", err, tt.wantErr)
 			}
 			left, err := os.ReadDir(spool)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(left) != 0 {
-				t.Fatalf("Add left %v in the temporary directory", left)
+				t.Fatalf("upload left %v in the temporary directory", left)
 			}
 		})
 	}

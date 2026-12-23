@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -191,4 +192,72 @@ func wantUploadError(t *testing.T, rec *httptest.ResponseRecorder, code int, msg
 		t.Fatalf("got %d %q %q, want %d text/html containing %q",
 			rec.Code, rec.Header().Get("Content-Type"), body, code, msg)
 	}
+}
+
+func TestUploadTitleAndArtist(t *testing.T) {
+	tagged := append(id3Tag(map[string]string{"TIT2": "Tag Title", "TPE1": "Tag Artist"}), mp3Audio()...)
+
+	tests := []struct {
+		name          string
+		audio         []byte
+		before, after map[string]string // form fields around the file
+		title, artist string
+	}{
+		{"from the file name", mp3Audio(), nil, nil, "Night Drive", ""},
+		{"from the tags", tagged, nil, nil, "Tag Title", "Tag Artist"},
+		{"fields override the tags", tagged,
+			map[string]string{"title": "Typed Title", "artist": "Typed Artist"}, nil, "Typed Title", "Typed Artist"},
+		{"fields after the file", tagged,
+			nil, map[string]string{"title": "Typed Title", "artist": "Typed Artist"}, "Typed Title", "Typed Artist"},
+		{"each field on its own", tagged, map[string]string{"artist": "Typed Artist"}, nil, "Tag Title", "Typed Artist"},
+		{"blank fields count as absent", tagged, map[string]string{"title": "  ", "artist": ""}, nil, "Tag Title", "Tag Artist"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			st := newStore(t)
+			h := withSession(t, server.New(st))
+
+			body := &bytes.Buffer{}
+			form := multipart.NewWriter(body)
+			for k, v := range tt.before {
+				form.WriteField(k, v)
+			}
+			part, err := form.CreateFormFile("file", "Night Drive.mp3")
+			if err != nil {
+				t.Fatal(err)
+			}
+			part.Write(tt.audio)
+			for k, v := range tt.after {
+				form.WriteField(k, v)
+			}
+			form.Close()
+			req := httptest.NewRequest(http.MethodPost, "/songs", body)
+			req.Header.Set("Content-Type", form.FormDataContentType())
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			songs, err := st.Songs(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != http.StatusCreated || len(songs) != 1 ||
+				songs[0].Title != tt.title || songs[0].Artist != tt.artist {
+				t.Fatalf("got %d and songs %+v, want 201 and %q by %q", rec.Code, songs, tt.title, tt.artist)
+			}
+		})
+	}
+}
+
+// id3Tag is an ID3v2.3 tag holding the given text frames in ISO-8859-1.
+func id3Tag(frames map[string]string) []byte {
+	var body []byte
+	for id, text := range frames {
+		body = append(body, id...)
+		body = binary.BigEndian.AppendUint32(body, uint32(len(text)+1))
+		body = append(body, 0, 0, 0) // flags, encoding
+		body = append(body, text...)
+	}
+	n := len(body) // the header size is syncsafe: 7 bits per byte
+	header := []byte{'I', 'D', '3', 3, 0, 0, byte(n >> 21 & 0x7F), byte(n >> 14 & 0x7F), byte(n >> 7 & 0x7F), byte(n & 0x7F)}
+	return append(header, body...)
 }

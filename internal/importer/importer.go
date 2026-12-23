@@ -9,10 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dhowden/tag"
-
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
 type Report struct {
@@ -65,40 +64,13 @@ func importFile(ctx context.Context, st *store.Store, path string) (added bool, 
 		return false, err
 	}
 
-	// Validate the content before reading tags: the tag reader fails on
-	// files shorter than an ID3v1 tag instead of reporting no tags.
-	duration, err := mp3.Duration(f)
+	song, err := upload.Inspect(f, path)
 	if err != nil {
 		return false, err
 	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return false, err
-	}
-	song, err := metadata(f, path)
-	if err != nil {
-		return false, err
-	}
-	song.Duration = duration
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return false, err
 	}
 	_, added, err = st.AddSong(ctx, song, f, info.Size())
 	return added, err
-}
-
-// metadata reads title and artist from the file's tags, falling back to the
-// file name for a missing title.
-func metadata(r io.ReadSeeker, path string) (store.Song, error) {
-	song := store.Song{Mime: "audio/mpeg"}
-	m, err := tag.ReadFrom(r)
-	switch {
-	case err == nil:
-		song.Title, song.Artist = m.Title(), m.Artist()
-	case !errors.Is(err, tag.ErrNoTagsFound):
-		return store.Song{}, fmt.Errorf("read tags: %w", err)
-	}
-	if song.Title == "" {
-		song.Title = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	}
-	return song, nil
 }

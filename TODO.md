@@ -148,8 +148,8 @@ usuário (`-quota`).
 
 ### Metadados
 
-- [ ] Título e artista: campos do formulário > tags ID3 > nome do arquivo
-- [ ] A leitura de metadados é a mesma no `import` e no upload
+- [x] Título e artista: campos do formulário > tags ID3 > nome do arquivo
+- [x] A leitura de metadados é a mesma no `import` e no upload
 
 ### Deduplicação e cota
 
