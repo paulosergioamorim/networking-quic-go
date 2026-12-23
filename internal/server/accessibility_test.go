@@ -71,6 +71,12 @@ func TestAddButtonNamesTheSong(t *testing.T) {
 	}
 }
 
+func TestAddMenuIsADialog(t *testing.T) {
+	if !strings.Contains(signedInPage(t, "/"), `<dialog id="add-to-1" class="add-menu" popover aria-label="Playlists para Primeira">`) {
+		t.Error("the playlists of a song are not in a dialog element")
+	}
+}
+
 func TestTablesHaveCaptions(t *testing.T) {
 	for path, caption := range map[string]string{"/": "Músicas", "/playlists/1": "Faixas"} {
 		if !strings.Contains(signedInPage(t, path), `<caption class="visually-hidden">`+caption+`</caption>`) {

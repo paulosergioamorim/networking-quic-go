@@ -22,14 +22,14 @@
 						<path d="M16 9v14M9 16h14"/>
 					</svg>
 				</button>
-				<div id="add-to-{{.ID}}" class="add-menu" popover role="dialog" aria-label="Playlists para {{.Title}}">
+				<dialog id="add-to-{{.ID}}" class="add-menu" popover aria-label="Playlists para {{.Title}}">
 					<form class="add-to" hx-post="/songs/{{.ID}}/playlists" hx-target="find output">
 						{{range .Playlists}}
 							<button name="playlist" value="{{.ID}}">{{.Name}}</button>
 						{{end}}
 						<output></output>
 					</form>
-				</div>
+				</dialog>
 			</td>
 		{{end}}
 	</tr>
