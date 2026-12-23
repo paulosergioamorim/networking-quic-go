@@ -153,7 +153,7 @@ usuário (`-quota`).
 
 ### Deduplicação e cota
 
-- [ ] Reenviar um áudio existente devolve a música existente, sem duplicar
+- [x] Reenviar um áudio existente devolve a música existente, sem duplicar
 - [ ] `songs.uploaded_by` registra quem enviou; o `import` deixa `NULL`
 - [ ] Cota por usuário estourada → `413`, nada gravado
 - [ ] Duplicata não conta na cota, mesmo com ela cheia

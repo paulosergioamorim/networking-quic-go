@@ -80,8 +80,9 @@ func Receive(filename string, r io.Reader) (_ *File, err error) {
 }
 
 // Add stores f in the catalog. A title or artist that is not blank takes the
-// place of the one read from the file.
-func (f *File) Add(ctx context.Context, st *store.Store, title, artist string) error {
+// place of the one read from the file. As with store.AddSong, audio the catalog
+// already holds is left as it is: Add returns that song's id and added false.
+func (f *File) Add(ctx context.Context, st *store.Store, title, artist string) (id int64, added bool, err error) {
 	song := f.song
 	if title = strings.TrimSpace(title); title != "" {
 		song.Title = title
@@ -90,10 +91,9 @@ func (f *File) Add(ctx context.Context, st *store.Store, title, artist string) e
 		song.Artist = artist
 	}
 	if _, err := f.tmp.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("rewind spool file: %w", err)
+		return 0, false, fmt.Errorf("rewind spool file: %w", err)
 	}
-	_, _, err := st.AddSong(ctx, song, f.tmp, f.size)
-	return err
+	return st.AddSong(ctx, song, f.tmp, f.size)
 }
 
 // Close removes the spool file.

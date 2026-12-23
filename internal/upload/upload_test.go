@@ -40,7 +40,8 @@ func TestNoSpoolFileLeft(t *testing.T) {
 
 			file, err := upload.Receive("song.mp3", tt.content)
 			if err == nil {
-				err = errors.Join(file.Add(context.Background(), st, "", ""), file.Close())
+				_, _, err = file.Add(context.Background(), st, "", "")
+				err = errors.Join(err, file.Close())
 			}
 
 			if (err != nil) != tt.wantErr {

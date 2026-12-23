@@ -26,11 +26,15 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		err = addUpload(r.Context(), st, form)
+		result, err := addUpload(r.Context(), st, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
-			w.WriteHeader(http.StatusCreated)
+			code := http.StatusOK
+			if result.Added {
+				code = http.StatusCreated
+			}
+			renderStatus(w, code, "upload_result.html", result)
 		case errors.As(err, &tooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
 		case errors.Is(err, errNoFile):
@@ -45,9 +49,15 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 
 var errNoFile = errors.New("no file in the form")
 
+// uploadResult is what upload_result.html shows.
+type uploadResult struct {
+	Song  store.Song // as the catalog holds it
+	Added bool       // false if it was there already
+}
+
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) error {
+func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) (uploadResult, error) {
 	var file *upload.File
 	defer func() {
 		if file != nil {
@@ -61,7 +71,7 @@ func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) err
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("read form: %w", err)
+			return uploadResult{}, fmt.Errorf("read form: %w", err)
 		}
 		switch part.FormName() {
 		case "file":
@@ -70,20 +80,25 @@ func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) err
 				continue
 			}
 			if file, err = upload.Receive(part.FileName(), part); err != nil {
-				return err
+				return uploadResult{}, err
 			}
 		case "title", "artist":
 			value, err := io.ReadAll(part)
 			if err != nil {
-				return fmt.Errorf("read field %s: %w", part.FormName(), err)
+				return uploadResult{}, fmt.Errorf("read field %s: %w", part.FormName(), err)
 			}
 			fields[part.FormName()] = string(value)
 		}
 	}
 	if file == nil {
-		return errNoFile
+		return uploadResult{}, errNoFile
 	}
-	return file.Add(ctx, st, fields["title"], fields["artist"])
+	id, added, err := file.Add(ctx, st, fields["title"], fields["artist"])
+	if err != nil {
+		return uploadResult{}, err
+	}
+	song, err := st.Song(ctx, id)
+	return uploadResult{Song: song, Added: added}, err
 }
 
 func uploadError(w http.ResponseWriter, code int, msg string) {

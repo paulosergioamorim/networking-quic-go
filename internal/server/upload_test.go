@@ -261,3 +261,47 @@ func id3Tag(frames map[string]string) []byte {
 	header := []byte{'I', 'D', '3', 3, 0, 0, byte(n >> 21 & 0x7F), byte(n >> 14 & 0x7F), byte(n >> 7 & 0x7F), byte(n & 0x7F)}
 	return append(header, body...)
 }
+
+func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+	send := func(title string) *httptest.ResponseRecorder {
+		body := &bytes.Buffer{}
+		form := multipart.NewWriter(body)
+		form.WriteField("title", title)
+		part, err := form.CreateFormFile("file", "song.mp3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		part.Write(mp3Audio())
+		form.Close()
+		req := httptest.NewRequest(http.MethodPost, "/songs", body)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	tests := []struct {
+		title string
+		code  int
+		want  string
+	}{
+		{"First Title", http.StatusCreated, "Adicionada: First Title"},
+		{"Second Title", http.StatusOK, "Já estava no catálogo: First Title"},
+	}
+	for _, tt := range tests {
+		rec := send(tt.title)
+		if rec.Code != tt.code || !strings.Contains(rec.Body.String(), tt.want) {
+			t.Fatalf("upload as %q: got %d %q, want %d containing %q", tt.title, rec.Code, rec.Body.String(), tt.code, tt.want)
+		}
+	}
+
+	songs, err := st.Songs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].Title != "First Title" {
+		t.Fatalf("got songs %+v, want only First Title", songs)
+	}
+}
