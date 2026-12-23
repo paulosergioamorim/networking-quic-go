@@ -9,11 +9,6 @@ feito em C com TCP, epoll e um protocolo binário próprio. O objetivo é estuda
 prática: transporte sobre UDP, TLS 1.3 obrigatório, descoberta via `Alt-Svc` e métricas
 de conexão (RTT, perdas).
 
-> **Estado:** v0.1 (tocar) em andamento. Já funcionam o servidor HTTP/3 com fallback TCP,
-> o import de MP3, a página do catálogo com player (htmx) e o streaming de áudio com
-> seek. Contas, playlists, upload pela web e métricas vêm nas próximas fases. O plano
-> completo está em [`SCOPE.md`](SCOPE.md), e a lista de testes em [`TODO.md`](TODO.md).
-
 ## Arquitetura
 
 ```
