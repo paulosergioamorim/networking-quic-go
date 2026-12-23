@@ -80,10 +80,11 @@ func Receive(filename string, r io.Reader) (_ *File, err error) {
 }
 
 // Add stores f in the catalog. A title or artist that is not blank takes the
-// place of the one read from the file. As with store.AddSong, audio the catalog
+// place of the one read from the file, and userID is recorded as the uploader. As with store.AddSong, audio the catalog
 // already holds is left as it is: Add returns that song's id and added false.
-func (f *File) Add(ctx context.Context, st *store.Store, title, artist string) (id int64, added bool, err error) {
+func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, artist string) (id int64, added bool, err error) {
 	song := f.song
+	song.UploadedBy = userID
 	if title = strings.TrimSpace(title); title != "" {
 		song.Title = title
 	}

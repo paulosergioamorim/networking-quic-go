@@ -26,7 +26,7 @@ func uploadSong(st *store.Store, maxSize int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		result, err := addUpload(r.Context(), st, form)
+		result, err := addUpload(r.Context(), st, sessionUserID(r), form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -57,7 +57,7 @@ type uploadResult struct {
 
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) (uploadResult, error) {
+func addUpload(ctx context.Context, st *store.Store, userID int64, form *multipart.Reader) (uploadResult, error) {
 	var file *upload.File
 	defer func() {
 		if file != nil {
@@ -93,7 +93,7 @@ func addUpload(ctx context.Context, st *store.Store, form *multipart.Reader) (up
 	if file == nil {
 		return uploadResult{}, errNoFile
 	}
-	id, added, err := file.Add(ctx, st, fields["title"], fields["artist"])
+	id, added, err := file.Add(ctx, st, userID, fields["title"], fields["artist"])
 	if err != nil {
 		return uploadResult{}, err
 	}

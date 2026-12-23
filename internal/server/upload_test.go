@@ -305,3 +305,25 @@ func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
 		t.Fatalf("got songs %+v, want only First Title", songs)
 	}
 }
+
+func TestUploadRecordsWhoSentTheSong(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+	body, contentType := uploadForm(t, "song.mp3", mp3Audio())
+	req := httptest.NewRequest(http.MethodPost, "/songs", body)
+	req.Header.Set("Content-Type", contentType)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	ctx := context.Background()
+	tester, _, err := st.PasswordHash(ctx, "tester")
+	if err != nil {
+		t.Fatal(err)
+	}
+	songs, err := st.Songs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(songs) != 1 || songs[0].UploadedBy != tester {
+		t.Fatalf("got songs %+v, want one uploaded by user %d", songs, tester)
+	}
+}

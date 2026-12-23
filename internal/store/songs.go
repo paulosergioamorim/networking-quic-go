@@ -16,11 +16,12 @@ import (
 var errDuplicate = errors.New("duplicate audio")
 
 type Song struct {
-	ID       int64 // set by the store; ignored by AddSong
-	Title    string
-	Artist   string
-	Mime     string
-	Duration time.Duration
+	ID         int64 // set by the store; ignored by AddSong
+	Title      string
+	Artist     string
+	Mime       string
+	Duration   time.Duration
+	UploadedBy int64 // user id; 0 if imported from the command line
 }
 
 // AddSong stores song with the size bytes read from data. The audio is copied
@@ -35,8 +36,8 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		defer tx.End(&err)
 
-		err = exec(c, `INSERT INTO songs (title, artist, duration_ms, mime, size) VALUES (?, ?, ?, ?, ?)`,
-			song.Title, song.Artist, song.Duration.Milliseconds(), song.Mime, size)
+		err = exec(c, `INSERT INTO songs (title, artist, duration_ms, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0))`,
+			song.Title, song.Artist, song.Duration.Milliseconds(), song.Mime, size, song.UploadedBy)
 		if err != nil {
 			return err
 		}
@@ -112,8 +113,8 @@ func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, au
 func (s *Store) Song(ctx context.Context, id int64) (Song, error) {
 	song := Song{ID: id}
 	var durationMs int64
-	err := s.db.QueryRowContext(ctx, `SELECT title, artist, duration_ms, mime FROM songs WHERE id = ?`, id).
-		Scan(&song.Title, &song.Artist, &durationMs, &song.Mime)
+	err := s.db.QueryRowContext(ctx, `SELECT title, artist, duration_ms, mime, COALESCE(uploaded_by, 0) FROM songs WHERE id = ?`, id).
+		Scan(&song.Title, &song.Artist, &durationMs, &song.Mime, &song.UploadedBy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Song{}, fmt.Errorf("song %d: %w", id, ErrNotFound)
 	}
@@ -126,14 +127,15 @@ func (s *Store) Song(ctx context.Context, id int64) (Song, error) {
 
 // Songs lists the catalog in insertion order.
 func (s *Store) Songs(ctx context.Context) ([]Song, error) {
-	songs, err := s.querySongs(ctx, `SELECT id, title, artist, duration_ms, mime FROM songs ORDER BY id`)
+	songs, err := s.querySongs(ctx, `SELECT id, title, artist, duration_ms, mime, COALESCE(uploaded_by, 0) FROM songs ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list songs: %w", err)
 	}
 	return songs, nil
 }
 
-// querySongs runs a query selecting id, title, artist, duration_ms and mime.
+// querySongs runs a query selecting id, title, artist, duration_ms, mime and
+// uploaded_by, the latter as 0 when NULL.
 func (s *Store) querySongs(ctx context.Context, query string, args ...any) ([]Song, error) {
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -144,7 +146,7 @@ func (s *Store) querySongs(ctx context.Context, query string, args ...any) ([]So
 	for rows.Next() {
 		var song Song
 		var durationMs int64
-		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &durationMs, &song.Mime); err != nil {
+		if err := rows.Scan(&song.ID, &song.Title, &song.Artist, &durationMs, &song.Mime, &song.UploadedBy); err != nil {
 			return nil, err
 		}
 		song.Duration = time.Duration(durationMs) * time.Millisecond

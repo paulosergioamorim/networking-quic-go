@@ -115,7 +115,7 @@ func (s *Store) PlaylistSongs(ctx context.Context, userID, playlistID int64) ([]
 		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, ErrNotFound)
 	}
 	songs, err := s.querySongs(ctx, `
-		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime
+		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime, COALESCE(s.uploaded_by, 0)
 		FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
 		WHERE ps.playlist_id = ? ORDER BY ps.position`, playlistID)
 	if err != nil {

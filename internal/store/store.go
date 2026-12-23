@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS songs (
 	duration_ms INTEGER NOT NULL,
 	mime   TEXT NOT NULL,
 	size   INTEGER NOT NULL,
-	sha256 BLOB UNIQUE -- of the audio; NULL only inside AddSong's transaction
+	sha256 BLOB UNIQUE, -- of the audio; NULL only inside AddSong's transaction
+	uploaded_by INTEGER REFERENCES users(id) -- NULL if imported from the command line
 );
 CREATE TABLE IF NOT EXISTS song_data (
 	song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
