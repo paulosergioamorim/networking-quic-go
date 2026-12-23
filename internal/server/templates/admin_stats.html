@@ -34,6 +34,37 @@
 			{{else}}
 				<p class="empty">Nenhuma conexão QUIC ativa.</p>
 			{{end}}
+			<h2>Histórico</h2>
+			{{if .History}}
+				<table class="tracks">
+					<thead>
+						<tr>
+							<th scope="col">Horário</th>
+							<th scope="col">Usuário</th>
+							<th scope="col">Conexão</th>
+							<th scope="col">RTT</th>
+							<th scope="col">Bytes enviados</th>
+							<th scope="col">Bytes recebidos</th>
+							<th scope="col">Pacotes perdidos</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range .History}}
+							<tr>
+								<td>{{.Time.Format "02/01 15:04:05"}}</td>
+								<td>{{.User}}</td>
+								<td>{{.Conn}}</td>
+								<td>{{millis .SmoothedRTT}}</td>
+								<td>{{.BytesSent}}</td>
+								<td>{{.BytesReceived}}</td>
+								<td>{{.PacketsLost}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			{{else}}
+				<p class="empty">Nenhuma amostra gravada. A amostragem é ligada com <code>-metrics-interval</code>.</p>
+			{{end}}
 		</div>
 	</main>
 	{{- template "playbar"}}

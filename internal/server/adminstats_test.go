@@ -18,6 +18,7 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestAdminStatsListsActiveConnections(t *testing.T) {
@@ -158,5 +159,43 @@ func TestAdminStatsPanelRefreshesItself(t *testing.T) {
 	const panel = `<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">`
 	if !strings.Contains(rec.Body.String(), panel) {
 		t.Fatalf("GET /admin/stats lacks %s:\n%s", panel, rec.Body.String())
+	}
+}
+
+func TestAdminStatsShowsSampleHistory(t *testing.T) {
+	st := newStore(t)
+	ctx := context.Background()
+	h := withSession(t, server.New(st))
+	if err := st.SetAdmin(ctx, "tester", true); err != nil {
+		t.Fatal(err)
+	}
+	body := func() string {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/stats", nil))
+		return rec.Body.String()
+	}
+	if !strings.Contains(body(), "Nenhuma amostra gravada") {
+		t.Error("GET /admin/stats with no samples does not say so")
+	}
+
+	// Local time, which is what the page shows.
+	at := time.Date(2026, 3, 9, 14, 5, 6, 0, time.Local)
+	for i, sent := range []uint64{111, 222} {
+		err := st.AddConnSample(ctx, store.ConnSample{
+			ConnID: "ABCDEFGHIJKLMNOP", UserID: 1, Time: at.Add(time.Duration(i) * time.Second),
+			SmoothedRTT: 1500 * time.Microsecond, BytesSent: sent, BytesReceived: 333, PacketsLost: 4,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	row := func(clock, sent string) string {
+		return `<td>09/03 ` + clock + `</td>\s*<td>tester</td>\s*<td>ABCDEFGH</td>\s*` +
+			`<td>1\.50 ms</td>\s*<td>` + sent + `</td>\s*<td>333</td>\s*<td>4</td>`
+	}
+	newestFirst := regexp.MustCompile(`(?s)` + row("14:05:07", "222") + `.*` + row("14:05:06", "111"))
+	if got := body(); !newestFirst.MatchString(got) {
+		t.Errorf("GET /admin/stats lacks the history, newest first:\n%s", got)
 	}
 }
