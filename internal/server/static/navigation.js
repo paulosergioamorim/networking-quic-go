@@ -34,13 +34,19 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 	}
 });
 
-// Following a link swaps #content without loading a page, so the focus is moved to
-// the new heading for a screen reader to announce it. Forms keep theirs.
-document.addEventListener("htmx:afterSettle", (event) => {
-	if (!event.detail.boosted || !event.detail.requestConfig.elt.matches("a")) {
-		return;
-	}
+// Content swapped in without loading a page is only announced if the focus moves
+// to it.
+const focusHeading = () => {
 	const heading = document.querySelector("#content h1");
 	heading.tabIndex = -1;
 	heading.focus();
+};
+
+// Following a link or deleting a playlist leads to another page. Forms keep their
+// focus.
+document.addEventListener("htmx:afterSettle", (event) => {
+	const source = event.detail.requestConfig?.elt;
+	if (source?.matches(".delete-playlist") || (event.detail.boosted && source.matches("a"))) {
+		focusHeading();
+	}
 });

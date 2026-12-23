@@ -156,3 +156,16 @@ func TestRenameKeepsTheFocus(t *testing.T) {
 	must(t, err)
 	waitForFocus(t, page, "Nome da playlist")
 }
+
+func TestDeletingAPlaylistFocusesTheHeading(t *testing.T) {
+	_, page, _, playlist := signedIn(t)
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	page.OnDialog(func(d playwright.Dialog) { d.Accept() })
+	must(t, page.Locator(".delete-playlist").Press("Enter"))
+	_, err := page.WaitForFunction(`() => document.activeElement.matches("h1") &&
+		document.activeElement.textContent.trim() === "Playlists"`, nil)
+	if err != nil {
+		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+		t.Fatalf("after deleting the focus is on %v: %v", got, err)
+	}
+}
