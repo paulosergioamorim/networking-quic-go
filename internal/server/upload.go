@@ -40,6 +40,10 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 			uploadError(w, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
 		case errors.Is(err, mp3.ErrNotMP3):
 			uploadError(w, http.StatusUnprocessableEntity, "O arquivo não é um MP3.")
+		case errors.Is(err, upload.ErrTitleTooLong):
+			uploadError(w, http.StatusUnprocessableEntity, fmt.Sprintf("Título grande demais."))
+		case errors.Is(err, upload.ErrArtistTooLong):
+			uploadError(w, http.StatusUnprocessableEntity, fmt.Sprintf("Nome do artista grande demais."))
 		default:
 			serverError(w, "upload", err)
 		}

@@ -9,11 +9,22 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/dhowden/tag"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+)
+
+const (
+	maxTitleLen  = 200
+	maxArtistLen = 200
+)
+
+var (
+	ErrTitleTooLong  = errors.New("title too long")
+	ErrArtistTooLong = errors.New("artist too long")
 )
 
 // Inspect describes the MP3 in f: its duration, and the title and artist of its
@@ -79,16 +90,38 @@ func Receive(filename string, r io.Reader) (_ *File, err error) {
 	return f, nil
 }
 
+func ValidateTitle(title string) error {
+	if utf8.RuneCountInString(title) > maxTitleLen {
+		return ErrTitleTooLong
+	}
+	return nil
+}
+
+func ValidateArtist(artist string) error {
+	if utf8.RuneCountInString(artist) > maxArtistLen {
+		return ErrArtistTooLong
+	}
+	return nil
+}
+
 // Add stores f in the catalog. A title or artist that is not blank takes the
 // place of the one read from the file, and userID is recorded as the uploader. As with store.AddSong, audio the catalog
 // already holds is left as it is: Add returns that song's id and added false.
 func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, artist string, opts ...store.AddOption) (id int64, added bool, err error) {
 	song := f.song
 	song.UploadedBy = userID
-	if title = strings.TrimSpace(title); title != "" {
+	title = strings.TrimSpace(title)
+	if err := ValidateTitle(title); err != nil {
+		return 0, false, err
+	}
+	if title != "" {
 		song.Title = title
 	}
-	if artist = strings.TrimSpace(artist); artist != "" {
+	artist = strings.TrimSpace(artist)
+	if err := ValidateArtist(artist); err != nil {
+		return 0, false, err
+	}
+	if artist != "" {
 		song.Artist = artist
 	}
 	if _, err := f.tmp.Seek(0, io.SeekStart); err != nil {
