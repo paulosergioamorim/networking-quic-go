@@ -1,16 +1,12 @@
 package server
 
 import (
-	"context"
-	"fmt"
-	"io"
-	"mime/multipart"
+	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
 func addUploadRoutes(mux *http.ServeMux, st *store.Store) {
@@ -30,32 +26,15 @@ func uploadSong(st *store.Store) http.HandlerFunc {
 			http.Error(w, "missing file", http.StatusBadRequest)
 			return
 		}
-		if err := addUpload(r.Context(), st, file); err != nil {
+		err = upload.Add(r.Context(), st, file.FileName(), file)
+		if errors.Is(err, mp3.ErrNotMP3) {
+			http.Error(w, "not an MP3 file", http.StatusUnprocessableEntity)
+			return
+		}
+		if err != nil {
 			serverError(w, "upload", err)
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
 	}
-}
-
-// addUpload spools file to disk before adding it: the store needs the size up
-// front to reserve the blob.
-func addUpload(ctx context.Context, st *store.Store, file *multipart.Part) error {
-	tmp, err := os.CreateTemp("", "upload-*.mp3")
-	if err != nil {
-		return fmt.Errorf("create spool file: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
-
-	size, err := io.Copy(tmp, file)
-	if err != nil {
-		return fmt.Errorf("spool %q: %w", file.FileName(), err)
-	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("rewind spool file: %w", err)
-	}
-	title := strings.TrimSuffix(file.FileName(), filepath.Ext(file.FileName()))
-	_, _, err = st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, tmp, size)
-	return err
 }

@@ -59,6 +59,7 @@ func TestDurationNotMP3(t *testing.T) {
 		{"text", []byte("just some text, no audio here")},
 		{"empty", nil},
 		{"tag without frames", id3v2Tag},
+		{"tag cut short", []byte("ID3\x04\x00\x00\x00\x00\x10\x00")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

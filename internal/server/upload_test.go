@@ -2,11 +2,13 @@ package server_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"testing"
@@ -33,17 +35,9 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	audio := []byte("ID3\x04uploaded mp3 bytes")
-	var body bytes.Buffer
-	form := multipart.NewWriter(&body)
-	part, err := form.CreateFormFile("file", "Night Drive.mp3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	part.Write(audio)
-	form.Close()
-
-	resp, err = client.Post(base+"/songs", form.FormDataContentType(), &body)
+	audio := mp3Audio()
+	body, contentType := uploadForm(t, "Night Drive.mp3", audio)
+	resp, err = client.Post(base+"/songs", contentType, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,4 +63,57 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "audio/mpeg" || !bytes.Equal(got, audio) {
 		t.Fatalf("GET audio: got %d %q %q, want 200 audio/mpeg %q", resp.StatusCode, resp.Header.Get("Content-Type"), got, audio)
 	}
+}
+
+func TestUploadOfNonMP3Rejected(t *testing.T) {
+	st := newStore(t)
+	h := withSession(t, server.New(st))
+
+	tests := []struct {
+		name    string
+		content []byte
+	}{
+		{"text", []byte("just some text, no audio here")},
+		{"empty file", nil},
+		{"ID3 tag cut short", []byte("ID3\x04\x00\x00\x00\x00\x10\x00")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body, contentType := uploadForm(t, "fake.mp3", tt.content)
+			req := httptest.NewRequest(http.MethodPost, "/songs", body)
+			req.Header.Set("Content-Type", contentType)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			songs, err := st.Songs(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != http.StatusUnprocessableEntity || len(songs) != 0 {
+				t.Fatalf("POST /songs: got %d and songs %+v, want 422 and none", rec.Code, songs)
+			}
+		})
+	}
+}
+
+// uploadForm is the multipart body of an upload of content as filename.
+func uploadForm(t *testing.T, filename string, content []byte) (body *bytes.Buffer, contentType string) {
+	t.Helper()
+	body = &bytes.Buffer{}
+	form := multipart.NewWriter(body)
+	part, err := form.CreateFormFile("file", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part.Write(content)
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return body, form.FormDataContentType()
+}
+
+// mp3Audio is four silent MPEG-1 Layer III frames, 128 kbit/s at 44.1 kHz.
+func mp3Audio() []byte {
+	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
+	return bytes.Repeat(frame, 4)
 }

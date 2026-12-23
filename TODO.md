@@ -141,7 +141,7 @@ usuário (`-quota`).
 
 ### Validação (`internal/upload`)
 
-- [ ] Conteúdo que não é MP3 → `422`, nada gravado
+- [x] Conteúdo que não é MP3 → `422`, nada gravado
 - [ ] Corpo acima do limite por arquivo → `413`
 - [ ] Requisição sem o arquivo → erro no formulário
 - [ ] O arquivo temporário é apagado, com sucesso ou com erro

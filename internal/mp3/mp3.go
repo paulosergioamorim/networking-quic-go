@@ -98,7 +98,9 @@ func skipID3v2(br *bufio.Reader) error {
 	if h[5]&0x10 != 0 { // footer present
 		size += 10
 	}
-	if _, err := br.Discard(10 + size); err != nil {
+	if _, err := br.Discard(10 + size); err == io.EOF {
+		return fmt.Errorf("%w: ID3v2 tag cut short", ErrNotMP3)
+	} else if err != nil {
 		return fmt.Errorf("skip ID3v2 tag: %w", err)
 	}
 	return nil
