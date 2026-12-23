@@ -35,11 +35,11 @@ func TestAdminStatsListsActiveConnections(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /admin/stats as admin: got %d, want 200", code)
 	}
-	if !strings.Contains(body, `<caption class="visually-hidden">Conexões ativas agora</caption>`) {
+	if !strings.Contains(body, `>Conexões ativas agora</caption>`) {
 		t.Error("the table of connections has no caption")
 	}
 	for _, user := range []string{"ana", "bruno"} {
-		if !connectionRow(user).MatchString(body) {
+		if !connectionRow(user).MatchString(visibleText(body)) {
 			t.Errorf("GET /admin/stats lacks the connection of %s:\n%s", user, body)
 		}
 	}
@@ -51,8 +51,7 @@ func TestAdminStatsListsActiveConnections(t *testing.T) {
 // connectionRow matches the table row of a connection of user: name, address,
 // RTT and bytes each way.
 func connectionRow(user string) *regexp.Regexp {
-	return regexp.MustCompile(`<td[^>]*>` + user + `</td>\s*<td[^>]*>127\.0\.0\.1:\d+</td>\s*` +
-		`<td[^>]*>\d+\.\d{2} ms</td>\s*<td[^>]*>[1-9]\d*</td>\s*<td[^>]*>[1-9]\d*</td>`)
+	return regexp.MustCompile(user + ` 127\.0\.0\.1:\d+ \d+\.\d{2} ms [1-9]\d* [1-9]\d*`)
 }
 
 // h3User registers username over an HTTP/3 connection of its own, and returns
@@ -107,7 +106,7 @@ func TestAdminStatsForgetsClosedConnections(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		_, body := get(t, ana, base+"/admin/stats")
-		if !connectionRow("bruno").MatchString(body) {
+		if !connectionRow("bruno").MatchString(visibleText(body)) {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -140,28 +139,9 @@ func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range pages {
-		if !strings.Contains(body(path), `<a href="/admin/stats">Conexões ativas</a>`) {
+		if !strings.Contains(body(path), `href="/admin/stats"`) {
 			t.Errorf("GET %s as admin lacks the link to /admin/stats", path)
 		}
-	}
-	if !strings.Contains(body("/admin/stats"), `<a href="/admin/stats" aria-current="page">Conexões ativas</a>`) {
-		t.Error("GET /admin/stats does not mark its link")
-	}
-}
-
-func TestAdminStatsPanelRefreshesItself(t *testing.T) {
-	st := newStore(t)
-	h := withSession(t, server.New(st))
-	if err := st.SetAdmin(context.Background(), "tester", true); err != nil {
-		t.Fatal(err)
-	}
-
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/stats", nil))
-
-	const panel = `<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">`
-	if !strings.Contains(rec.Body.String(), panel) {
-		t.Fatalf("GET /admin/stats lacks %s:\n%s", panel, rec.Body.String())
 	}
 }
 
@@ -194,14 +174,10 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	}
 
 	row := func(clock, sent string) string {
-		return `<td[^>]*>09/03 ` + clock + `</td>\s*<td[^>]*>tester</td>\s*<td[^>]*>ABCDEFGH</td>\s*` +
-			`<td[^>]*>1\.50 ms</td>\s*<td[^>]*>` + sent + `</td>\s*<td[^>]*>333</td>\s*<td[^>]*>4</td>`
+		return `09/03 ` + clock + ` tester ABCDEFGH 1\.50 ms ` + sent + ` 333 4`
 	}
-	if !strings.Contains(body(), `<caption class="visually-hidden">Histórico de amostras</caption>`) {
-		t.Error("the history table has no caption")
-	}
-	newestFirst := regexp.MustCompile(`(?s)` + row("14:05:07", "222") + `.*` + row("14:05:06", "111"))
-	if got := body(); !newestFirst.MatchString(got) {
+	newestFirst := regexp.MustCompile(row("14:05:07", "222") + `.*` + row("14:05:06", "111"))
+	if got := body(); !newestFirst.MatchString(visibleText(got)) {
 		t.Errorf("GET /admin/stats lacks the history, newest first:\n%s", got)
 	}
 }

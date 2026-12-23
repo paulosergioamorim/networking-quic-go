@@ -43,7 +43,8 @@ func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	must(t, form.Locator("button").Click())
 
 	until("new row", `() => document.querySelectorAll("#songs tr").length === 2`)
-	until("result", `() => document.querySelector("#upload-result").textContent.includes("Adicionada: Night Drive")`)
+	// A status region, so that a screen reader announces it.
+	must(t, page.GetByRole("status").GetByText("Adicionada: Night Drive").WaitFor())
 	until("count", `() => document.querySelector("#song-count").textContent.trim() === "2 músicas"`)
 	until("form cleared", `() => document.querySelector("form.upload [name=title]").value === ""`)
 	until("still playing", `() => { const a = document.querySelector("#player"); return a.marked && !a.paused }`)
@@ -142,4 +143,21 @@ func TestUploadErrorsAreShown(t *testing.T) {
 			t.Fatalf("%s: title field holds %q, err %v; want Night Drive", tt.name, title, err)
 		}
 	}
+}
+
+// The empty catalog needs its table already, for the first song to go into.
+func TestFirstUploadShowsInTheCatalog(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	openUpload(t, page)
+	form := page.Locator("form.upload")
+	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
+	must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
+	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: bytes.Repeat(frame, 40)},
+	}))
+	must(t, form.Locator("button").Click())
+	must(t, page.GetByRole("status").GetByText("Adicionada: Night Drive").WaitFor())
+	must(t, page.Keyboard().Press("Escape"))
+	must(t, page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Músicas"}).GetByText("Night Drive").WaitFor())
 }

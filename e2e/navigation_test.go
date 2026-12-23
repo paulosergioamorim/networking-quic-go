@@ -160,13 +160,14 @@ func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
 	must(t, page.SetViewportSize(375, 667))
 	must(t, goTo(page, "/admin/stats"))
 
-	labels, err := page.Evaluate(`() => [...document.querySelectorAll("tbody td")]
-		.map((td) => getComputedStyle(td, "::before").content).join()`)
+	// What a screen reader gets includes the text the stylesheet adds.
+	row, err := page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Histórico de amostras"}).
+		Locator("tbody").AriaSnapshot()
 	must(t, err)
-	want := `"Horário","Usuário","Conexão","RTT","Bytes enviados","Bytes recebidos","Pacotes perdidos"`
-	got := strings.ReplaceAll(labels.(string), ` / ""`, "")
-	if got != want {
-		t.Errorf("cell labels on a 375 px screen: %s, want %s", got, want)
+	for _, label := range []string{"Horário", "Usuário", "Conexão", "RTT", "Bytes enviados", "Bytes recebidos", "Pacotes perdidos"} {
+		if !strings.Contains(row, label) {
+			t.Errorf("no figure is labelled %q on a 375 px screen:\n%s", label, row)
+		}
 	}
 	width, err := page.Evaluate(`document.documentElement.scrollWidth`)
 	must(t, err)
@@ -189,4 +190,20 @@ func TestPlayBarControlsFitANarrowScreen(t *testing.T) {
 	if len(outside.([]any)) != 0 {
 		t.Errorf("past the edge of a 305 px screen: %q", outside)
 	}
+}
+
+func TestStatisticsRefreshByThemselves(t *testing.T) {
+	st, page, userID, _ := signedIn(t)
+	ctx := context.Background()
+	must(t, st.SetAdmin(ctx, "ana", true))
+
+	// This server is on TCP, so /stats shows no figures to watch change.
+	must(t, goTo(page, "/stats"))
+	_, err := page.ExpectResponse("**/stats", func() error { return nil })
+	must(t, err)
+
+	must(t, goTo(page, "/admin/stats"))
+	must(t, page.GetByText("Nenhuma amostra gravada").WaitFor())
+	must(t, st.AddConnSample(ctx, store.ConnSample{Time: time.Now(), UserID: userID, ConnID: "ABCDEFGH"}))
+	must(t, page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Histórico de amostras"}).GetByText("ABCDEFGH").WaitFor())
 }

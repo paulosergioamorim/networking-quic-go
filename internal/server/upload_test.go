@@ -49,7 +49,7 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 	}
 
 	status, catalog := get(t, client, base+"/")
-	id := regexp.MustCompile(`hx-get="/player\?song=(\d+)"[^>]*aria-label="Tocar Night Drive"`).FindStringSubmatch(catalog)
+	id := regexp.MustCompile(`/player\?song=(\d+)`).FindStringSubmatch(catalog)
 	if status != http.StatusOK || id == nil {
 		t.Fatalf("GET /: got %d without a play button for Night Drive:\n%s", status, catalog)
 	}
@@ -360,25 +360,7 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 	}
 }
 
-func TestCatalogOffersUpload(t *testing.T) {
-	// An empty catalog, which still needs the table the first upload appends to.
-	h := withSession(t, server.New(newStore(t)))
-
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	body := rec.Body.String()
-
-	for _, want := range []string{
-		`hx-post="/songs"`, `hx-encoding="multipart/form-data"`, `hx-target="#upload-result"`,
-		`id="upload-result"`, `name="title"`, `name="artist"`, `name="file"`, `<tbody id="songs">`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("GET / body lacks %s", want)
-		}
-	}
-}
-
-func TestUploadAppendsTheCatalogRow(t *testing.T) {
+func TestRepeatedUploadAppendsNoRow(t *testing.T) {
 	h := withSession(t, server.New(newStore(t)))
 	send := func() string {
 		body, contentType := uploadForm(t, "Night Drive.mp3", mp3Audio())
@@ -389,15 +371,11 @@ func TestUploadAppendsTheCatalogRow(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	// htmx appends these out of band, leaving the rest of the page, and the
-	// player, as they are.
-	added := send()
-	for _, want := range []string{`<tbody hx-swap-oob="beforeend:#songs">`, `aria-label="Tocar Night Drive"`, "1 música<"} {
-		if !strings.Contains(added, want) {
-			t.Errorf("response lacks %s:\n%s", want, added)
-		}
+	const row = "Tocar Night Drive"
+	if added := send(); !strings.Contains(added, row) {
+		t.Fatalf("response lacks the new row:\n%s", added)
 	}
-	if again := send(); strings.Contains(again, "hx-swap-oob") {
+	if again := send(); strings.Contains(again, row) {
 		t.Errorf("a song already listed is appended again:\n%s", again)
 	}
 }

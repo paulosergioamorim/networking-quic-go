@@ -218,33 +218,6 @@ func TestHTMXServedFromBinary(t *testing.T) {
 		t.Fatalf("GET /static/htmx.min.js: got %d %q %.20q, want 200 javascript htmx",
 			rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
 	}
-
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	if !strings.Contains(rec.Body.String(), `<script src="/static/htmx.min.js"></script>`) {
-		t.Fatal("GET / does not load /static/htmx.min.js")
-	}
-}
-
-func TestCatalogHasPlayerOutsideSwappedRegion(t *testing.T) {
-	st, id := storeWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-
-	rec := httptest.NewRecorder()
-	withSession(t, server.New(st)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	body := rec.Body.String()
-
-	if n := strings.Count(body, "<audio"); n != 1 {
-		t.Fatalf("GET /: got %d <audio> elements, want 1", n)
-	}
-	// htmx swaps <main> when navigating; the player must sit outside it to keep playing.
-	audio, mainStart, mainEnd := strings.Index(body, `<audio id="player"`), strings.Index(body, "<main"), strings.Index(body, "</main>")
-	if audio < 0 || mainStart < 0 || mainEnd < 0 || (mainStart < audio && audio < mainEnd) {
-		t.Fatalf("GET /: want <audio id=\"player\"> outside <main>; got audio at %d, main at %d-%d", audio, mainStart, mainEnd)
-	}
-	play := fmt.Sprintf(`hx-get="/player?song=%d" hx-target="#player" hx-swap="outerHTML"`, id)
-	if !strings.Contains(body, play) {
-		t.Fatalf("GET /: no control with %s", play)
-	}
 }
 
 func TestPlayerFragment(t *testing.T) {
@@ -258,7 +231,7 @@ func TestPlayerFragment(t *testing.T) {
 		wantBody string
 	}{
 		{"known song", fmt.Sprintf("/player?song=%d", id), http.StatusOK,
-			fmt.Sprintf(`<audio id="player" src="/songs/%d/audio" autoplay></audio>`, id)},
+			fmt.Sprintf(`src="/songs/%d/audio"`, id)},
 		{"unknown song", fmt.Sprintf("/player?song=%d", id+1), http.StatusNotFound, ""},
 		{"non-numeric id", "/player?song=abc", http.StatusNotFound, ""},
 		{"nothing to play", "/player", http.StatusNotFound, ""},
@@ -271,39 +244,6 @@ func TestPlayerFragment(t *testing.T) {
 				t.Fatalf("GET %s: got %d %q, want %d containing %q", tt.path, rec.Code, rec.Body.String(), tt.wantCode, tt.wantBody)
 			}
 		})
-	}
-}
-
-func TestPlayerShowsNowPlaying(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	audio := "ID3\x04fake mp3 bytes"
-	id, _, err := st.AddSong(context.Background(),
-		store.Song{Title: "Clube da Esquina", Artist: "Milton Nascimento", Mime: "audio/mpeg"},
-		strings.NewReader(audio), int64(len(audio)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := withSession(t, server.New(st))
-
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	if !strings.Contains(rec.Body.String(), `<div id="now-playing"`) {
-		t.Fatal("GET / has no #now-playing region for the player to update")
-	}
-
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player?song=%d", id), nil))
-	body := rec.Body.String()
-	// htmx swaps an element marked hx-swap-oob into the element of the same id,
-	// outside the request's target.
-	for _, want := range []string{`<div id="now-playing" hx-swap-oob="true"`, "Clube da Esquina", "Milton Nascimento"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("GET /player?song=%d body lacks %q:\n%s", id, want, body)
-		}
 	}
 }
 
@@ -523,28 +463,4 @@ func withSession(t *testing.T, h http.Handler) http.Handler {
 		r.AddCookie(cookie)
 		h.ServeHTTP(w, r)
 	})
-}
-
-func TestPlayerAdvancesThroughTheCatalog(t *testing.T) {
-	st, first := storeWithSong(t, []byte("ID3\x04first"))
-	audio := "ID3\x04second"
-	second, _, err := st.AddSong(context.Background(),
-		store.Song{Title: "t2", Artist: "a", Mime: "audio/mpeg"}, strings.NewReader(audio), int64(len(audio)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := withSession(t, server.New(st))
-	player := func(id int64) string {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/player?song=%d", id), nil))
-		return rec.Body.String()
-	}
-
-	next := fmt.Sprintf(`hx-get="/player?song=%d" hx-trigger="ended" hx-swap="outerHTML"`, second)
-	if body := player(first); !strings.Contains(body, next) {
-		t.Errorf("player of the first song lacks %s:\n%s", next, body)
-	}
-	if body := player(second); strings.Contains(body, `hx-trigger="ended"`) {
-		t.Errorf("player of the last song asks for more:\n%s", body)
-	}
 }

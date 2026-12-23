@@ -377,6 +377,12 @@ func TestPlaylistPlaysInSequence(t *testing.T) {
 	playing("play the second track", ids[1], "b")
 	end()
 	playing("after it ends", ids[2], "c")
+	// No loop back to the first one.
+	if off, err := page.Locator(`.transport button[aria-label="Próxima"]`).IsDisabled(); err != nil || !off {
+		t.Errorf("next button on the last track: disabled %v, err %v; want true", off, err)
+	}
+	table := page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Faixas"})
+	must(t, table.GetByRole("columnheader", playwright.LocatorGetByRoleOptions{Name: "Ações"}).WaitFor())
 }
 
 func TestNavigationKeepsThePlayer(t *testing.T) {
