@@ -52,3 +52,11 @@ document.addEventListener("htmx:afterSettle", (event) => {
 	const next = buttons[Math.min(position, buttons.length - 1)] ?? document.querySelector("#content h1 input");
 	next.focus();
 });
+
+// Enter leaves the title to save it, and the answer brings a new field. A focus
+// that moved to something outside #content is left where it is.
+document.addEventListener("htmx:afterSettle", (event) => {
+	if (event.detail.requestConfig?.elt.matches(".title-input") && document.activeElement === document.body) {
+		document.querySelector("#content h1 input").focus();
+	}
+});

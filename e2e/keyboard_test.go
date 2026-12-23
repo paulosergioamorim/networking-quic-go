@@ -145,3 +145,14 @@ func waitForFocus(t *testing.T, page playwright.Page, label string) {
 		t.Fatalf("want focus on %q, it is on %v: %v", label, got, err)
 	}
 }
+
+func TestRenameKeepsTheFocus(t *testing.T) {
+	_, page, _, playlist := signedIn(t)
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	title := page.Locator("h1 input")
+	must(t, title.Fill("metal"))
+	must(t, title.Press("Enter"))
+	_, err := page.WaitForFunction(`() => document.querySelector("h1 input").defaultValue === "metal"`, nil)
+	must(t, err)
+	waitForFocus(t, page, "Nome da playlist")
+}
