@@ -5,6 +5,14 @@ import (
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
+	authweb "github.com/paulosergioamorim/networking-quic-go/internal/server/auth"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/catalog"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/playlists"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/stats"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/upload"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -57,17 +65,17 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	protected := http.NewServeMux()
 
 	public.Handle("GET /static/", http.FileServerFS(staticFS))
-	public.Handle("/", requireSession(st, protected))
+	public.Handle("/", authweb.RequireSession(st, protected))
 
-	addAuthRoutes(public, st, cfg.hashParams)
-	addCatalogRoutes(protected, st)
-	addPlayerRoutes(protected, st)
-	addUploadRoutes(protected, st, cfg.maxUpload, cfg.quota)
-	addPlaylistRoutes(protected, st)
-	addStatsRoutes(protected, st)
-	addLogoutRoute(protected, st)
-	addAdminRoutes(protected, st)
+	authweb.Routes(public, st, cfg.hashParams)
+	catalog.Routes(protected, st)
+	player.Routes(protected, st)
+	upload.Routes(protected, st, cfg.maxUpload, cfg.quota)
+	playlists.Routes(protected, st)
+	stats.Routes(protected, st)
+	authweb.SessionRoutes(protected, st)
+	admin.Routes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
-	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { notFound(w) })
+	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { shared.NotFound(w) })
 	return public
 }

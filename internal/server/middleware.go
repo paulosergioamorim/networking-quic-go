@@ -1,9 +1,13 @@
 package server
 
 import (
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
+
+	"github.com/quic-go/quic-go/http3"
 )
 
 // logAccess logs each request h answers. The query string is left out, so that
@@ -50,3 +54,15 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 
 // Unwrap lets http.ResponseController reach the original writer.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// advertiseHTTP3 adds the Alt-Svc header through which browsers discover the
+// HTTP/3 endpoint (RFC 9114, section 3.1.1). It is built from the UDP port
+// rather than with http3.Server.SetQUICHeaders, which has no value until
+// Serve registers the listener in its goroutine: early TCP responses would race it.
+func advertiseHTTP3(h http.Handler, udp net.PacketConn) http.Handler {
+	altSvc := fmt.Sprintf(`%s=":%d"; ma=2592000`, http3.NextProtoH3, udp.LocalAddr().(*net.UDPAddr).Port)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Alt-Svc", altSvc)
+		h.ServeHTTP(w, r)
+	})
+}

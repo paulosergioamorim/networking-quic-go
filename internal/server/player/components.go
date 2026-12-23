@@ -1,52 +1,19 @@
-package server
+package player
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
-	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
-
-// addPlayerRoutes registers what playing needs, whether the song was picked in
-// the catalog or in a playlist.
-func addPlayerRoutes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("GET /player", player(st))
-	mux.HandleFunc("GET /songs/{id}/audio", audio(st))
-}
 
 // playerData is what player.html shows.
 type playerData struct {
 	store.Song
 	Next string // path of the player to swap in when this song ends, if any
-}
-
-// player answers ?song={id} with that song of the catalog, and
-// ?playlist={id}&position={n} with the track at that position. Either asks for
-// the following one when it ends, unless it is the last.
-func player(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var data playerData
-		var err error
-		if r.URL.Query().Has("playlist") {
-			data, err = playlistTrack(r, st)
-		} else {
-			data, err = catalogSong(r, st)
-		}
-		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
-			return
-		}
-		if err != nil {
-			serverError(w, "player", err)
-			return
-		}
-		render(w, "player.html", data)
-	}
 }
 
 // catalogSong is the song the query names, followed by the next one in the order
@@ -79,7 +46,7 @@ func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
 	if idErr != nil || positionErr != nil {
 		return playerData{}, store.ErrNotFound
 	}
-	songs, err := st.PlaylistSongs(r.Context(), sessionUserID(r), id)
+	songs, err := st.PlaylistSongs(r.Context(), shared.UserID(r), id)
 	if err != nil {
 		return playerData{}, err
 	}
@@ -91,26 +58,4 @@ func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
 		data.Next = fmt.Sprintf("/player?playlist=%d&position=%d", id, position+1)
 	}
 	return data, nil
-}
-
-func audio(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
-		if !ok {
-			notFound(w)
-			return
-		}
-		err := st.WithAudio(r.Context(), id, func(mime string, audio io.ReadSeeker) error {
-			w.Header().Set("Content-Type", mime)
-			http.ServeContent(w, r, "", time.Time{}, audio)
-			return nil
-		})
-		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
-			return
-		}
-		if err != nil {
-			serverError(w, "serve audio", err)
-		}
-	}
 }

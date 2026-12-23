@@ -1,4 +1,4 @@
-package server
+package playlists
 
 import (
 	"errors"
@@ -6,10 +6,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
-func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
+// Routes registers the playlist pages and what changes them.
+func Routes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
@@ -20,18 +22,9 @@ func addPlaylistRoutes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("POST /songs/{id}/playlists", addToPlaylist(st))
 }
 
-const unnamedPlaylist = "Dê um nome à playlist."
-
 // playlistName reads the name field of a playlist form.
 func playlistName(r *http.Request) string {
 	return strings.TrimSpace(r.PostFormValue("name"))
-}
-
-// playlistsPage is what playlists.html shows.
-type playlistsPage struct {
-	Nav       sidebar
-	Playlists []store.Playlist
-	Error     string
 }
 
 func listPlaylists(st *store.Store) http.HandlerFunc {
@@ -47,28 +40,19 @@ func createPlaylist(st *store.Store) http.HandlerFunc {
 			renderPlaylists(w, r, st, http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
-		if _, err := st.CreatePlaylist(r.Context(), sessionUserID(r), name); err != nil {
-			serverError(w, "create playlist", err)
+		if _, err := st.CreatePlaylist(r.Context(), shared.UserID(r), name); err != nil {
+			shared.ServerError(w, "create playlist", err)
 			return
 		}
 		http.Redirect(w, r, "/playlists", http.StatusSeeOther)
 	}
 }
 
-// playlistPage is what playlist.html shows.
-type playlistPage struct {
-	Nav   sidebar
-	ID    int64
-	Name  string
-	Songs []store.Song
-	Error string
-}
-
 func showPlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
+		id, ok := shared.PathID(r)
 		if !ok {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		renderPlaylist(w, r, st, id, http.StatusOK, "")
@@ -77,9 +61,9 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 
 func renamePlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
+		id, ok := shared.PathID(r)
 		if !ok {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		name := playlistName(r)
@@ -88,13 +72,13 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 			renderPlaylist(w, r, st, id, http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
-		err := st.RenamePlaylist(r.Context(), sessionUserID(r), id, name)
+		err := st.RenamePlaylist(r.Context(), shared.UserID(r), id, name)
 		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "rename playlist", err)
+			shared.ServerError(w, "rename playlist", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, http.StatusOK, "")
@@ -105,18 +89,18 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 // the page that is gone.
 func deletePlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
+		id, ok := shared.PathID(r)
 		if !ok {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
-		err := st.DeletePlaylist(r.Context(), sessionUserID(r), id)
+		err := st.DeletePlaylist(r.Context(), shared.UserID(r), id)
 		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "delete playlist", err)
+			shared.ServerError(w, "delete playlist", err)
 			return
 		}
 		renderPlaylists(w, r, st, http.StatusOK, "")
@@ -126,19 +110,19 @@ func deletePlaylist(st *store.Store) http.HandlerFunc {
 // removeTrack answers with the updated page, of which htmx swaps in the content.
 func removeTrack(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
+		id, ok := shared.PathID(r)
 		position, err := strconv.Atoi(r.PathValue("position"))
 		if !ok || err != nil {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
-		err = st.RemoveFromPlaylist(r.Context(), sessionUserID(r), id, position)
+		err = st.RemoveFromPlaylist(r.Context(), shared.UserID(r), id, position)
 		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "remove track", err)
+			shared.ServerError(w, "remove track", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, http.StatusOK, "")
@@ -148,85 +132,49 @@ func removeTrack(st *store.Store) http.HandlerFunc {
 // moveTrack moves the track at {position} to the position in the field "to".
 func moveTrack(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := pathID(r)
+		id, ok := shared.PathID(r)
 		from, fromErr := strconv.Atoi(r.PathValue("position"))
 		to, toErr := strconv.Atoi(r.PostFormValue("to"))
 		if !ok || fromErr != nil || toErr != nil {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
-		err := st.MoveInPlaylist(r.Context(), sessionUserID(r), id, from, to)
+		err := st.MoveInPlaylist(r.Context(), shared.UserID(r), id, from, to)
 		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "move track", err)
+			shared.ServerError(w, "move track", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, http.StatusOK, "")
 	}
 }
 
-func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64, code int, formError string) {
-	playlist, err := st.Playlist(r.Context(), sessionUserID(r), id)
-	var songs []store.Song
-	if err == nil {
-		songs, err = st.PlaylistSongs(r.Context(), sessionUserID(r), id)
-	}
-	if errors.Is(err, store.ErrNotFound) {
-		notFound(w)
-		return
-	}
-	if err != nil {
-		serverError(w, "show playlist", err)
-		return
-	}
-	nav, err := sidebarFor(r, st, "playlists")
-	if err != nil {
-		serverError(w, "show playlist", err)
-		return
-	}
-	renderStatus(w, code, "playlist.html", playlistPage{Nav: nav, ID: id, Name: playlist.Name, Songs: songs, Error: formError})
-}
-
 // addToPlaylist answers with a fragment that htmx puts in the song's row, so the
 // page, and the music with it, stays.
 func addToPlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		songID, ok := pathID(r)
+		songID, ok := shared.PathID(r)
 		playlistID, err := strconv.ParseInt(r.PostFormValue("playlist"), 10, 64)
 		if !ok || err != nil {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
-		err = st.AddToPlaylist(r.Context(), sessionUserID(r), playlistID, songID)
+		err = st.AddToPlaylist(r.Context(), shared.UserID(r), playlistID, songID)
 		var playlist store.Playlist
 		if err == nil {
-			playlist, err = st.Playlist(r.Context(), sessionUserID(r), playlistID)
+			playlist, err = st.Playlist(r.Context(), shared.UserID(r), playlistID)
 		}
 		if errors.Is(err, store.ErrNotFound) {
-			notFound(w)
+			shared.NotFound(w)
 			return
 		}
 		if err != nil {
-			serverError(w, "add to playlist", err)
+			shared.ServerError(w, "add to playlist", err)
 			return
 		}
-		render(w, "added.html", playlist.Name)
+		shared.Render(w, "added.html", playlist.Name)
 	}
-}
-
-func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, code int, formError string) {
-	playlists, err := st.Playlists(r.Context(), sessionUserID(r))
-	if err != nil {
-		serverError(w, "list playlists", err)
-		return
-	}
-	nav, err := sidebarFor(r, st, "playlists")
-	if err != nil {
-		serverError(w, "list playlists", err)
-		return
-	}
-	renderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})
 }

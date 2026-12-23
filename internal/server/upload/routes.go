@@ -1,4 +1,4 @@
-package server
+package upload
 
 import (
 	"context"
@@ -7,14 +7,15 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
-	"slices"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
-func addUploadRoutes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
+// Routes registers the upload of songs.
+func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
 	mux.HandleFunc("POST /songs", uploadSong(st, maxSize, quota))
 }
 
@@ -27,7 +28,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		result, err := addUpload(r.Context(), st, sessionUserID(r), quota, form)
+		result, err := addUpload(r.Context(), st, shared.UserID(r), quota, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -45,19 +46,12 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 		case errors.Is(err, upload.ErrArtistTooLong):
 			uploadError(w, http.StatusUnprocessableEntity, fmt.Sprintf("Nome do artista grande demais."))
 		default:
-			serverError(w, "upload", err)
+			shared.ServerError(w, "upload", err)
 		}
 	}
 }
 
 var errNoFile = errors.New("no file in the form")
-
-// uploadResult is what upload_result.html shows.
-type uploadResult struct {
-	Song  store.Song // as the catalog holds it
-	Added bool       // false if it was there already
-	Row   songRow    // of the song in the catalog; only if Added
-}
 
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
@@ -103,29 +97,4 @@ func addUpload(ctx context.Context, st *store.Store, userID, quota int64, form *
 	}
 	song, err := st.Song(ctx, id)
 	return uploadResult{Song: song, Added: added}, err
-}
-
-// uploaded answers a successful upload, with the new row of the catalog if the
-// song was added.
-func uploaded(w http.ResponseWriter, r *http.Request, st *store.Store, result uploadResult) {
-	if !result.Added {
-		render(w, "upload_result.html", result)
-		return
-	}
-	page, err := loadCatalog(r, st)
-	if err != nil {
-		serverError(w, "upload", err)
-		return
-	}
-	i := slices.IndexFunc(page.Songs, func(s store.Song) bool { return s.ID == result.Song.ID })
-	if i < 0 {
-		serverError(w, "upload", fmt.Errorf("song %d: %w", result.Song.ID, store.ErrNotFound))
-		return
-	}
-	result.Row = page.Rows()[i]
-	renderStatus(w, http.StatusCreated, "upload_result.html", result)
-}
-
-func uploadError(w http.ResponseWriter, code int, msg string) {
-	renderStatus(w, code, "upload_error.html", msg)
 }

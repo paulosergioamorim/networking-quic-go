@@ -11,6 +11,8 @@ import (
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/quic-go/qlog"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 )
 
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
@@ -21,12 +23,12 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	conns := &connRegistry{}
-	h = conns.provide(logAccess(h))
+	conns := &shared.Registry{}
+	h = conns.Provide(logAccess(h))
 	h3 := &http3.Server{
 		Handler:     h,
 		TLSConfig:   http3.ConfigureTLSConfig(tlsConf),
-		ConnContext: conns.track,
+		ConnContext: conns.Track,
 		// Writes one qlog file per connection when QLOGDIR is set; a no-op otherwise.
 		QUICConfig: &quic.Config{Tracer: qlog.DefaultConnectionTracer},
 	}
@@ -67,16 +69,4 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 		return nil
 	}
 	return err
-}
-
-// advertiseHTTP3 adds the Alt-Svc header through which browsers discover the
-// HTTP/3 endpoint (RFC 9114, section 3.1.1). It is built from the UDP port
-// rather than with http3.Server.SetQUICHeaders, which has no value until
-// Serve registers the listener in its goroutine: early TCP responses would race it.
-func advertiseHTTP3(h http.Handler, udp net.PacketConn) http.Handler {
-	altSvc := fmt.Sprintf(`%s=":%d"; ma=2592000`, http3.NextProtoH3, udp.LocalAddr().(*net.UDPAddr).Port)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Alt-Svc", altSvc)
-		h.ServeHTTP(w, r)
-	})
 }

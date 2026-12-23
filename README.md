@@ -44,7 +44,9 @@ de conexão (RTT, perdas).
 | Pacote | Papel |
 |---|---|
 | `cmd/server` | Linha de comando: `server` (serve), `server import <dir>` e `server admin` |
-| `internal/server` | Rotas HTTP, templates e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
+| `internal/server` | Montagem das rotas, estáticos e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
+| `internal/server/{admin,auth,catalog,player,playlists,stats,upload}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
+| `internal/server/shared` | Templates, renderização, sidebar, usuário da requisição e conexões QUIC |
 | `internal/store` | SQLite: schema, `AddSong`, `Songs` e `WithAudio` (blob I/O) |
 | `internal/importer` | Importa um diretório de MP3: tags ID3, duração e deduplicação |
 | `internal/mp3` | Leitura de frames MP3: validação e duração (layout do formato em `doc.go`) |

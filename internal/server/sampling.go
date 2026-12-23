@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -25,7 +26,7 @@ func WithSampling(st *store.Store, interval, retention time.Duration) ServeOptio
 }
 
 // sample records the connections of conns every cfg.interval until ctx is done.
-func sample(ctx context.Context, conns *connRegistry, cfg serveConfig) {
+func sample(ctx context.Context, conns *shared.Registry, cfg serveConfig) {
 	st := cfg.samples
 	ticker := time.NewTicker(cfg.interval)
 	defer ticker.Stop()
@@ -40,14 +41,14 @@ func sample(ctx context.Context, conns *connRegistry, cfg serveConfig) {
 					slog.Error("discard old samples", "err", err)
 				}
 			}
-			for _, t := range conns.list() {
-				userID := t.userID.Load()
+			for _, t := range conns.List() {
+				userID := t.UserID.Load()
 				if userID == 0 {
 					continue
 				}
-				stats := t.conn.ConnectionStats()
+				stats := t.Conn.ConnectionStats()
 				err := st.AddConnSample(ctx, store.ConnSample{
-					ConnID:          t.id,
+					ConnID:          t.ID,
 					UserID:          userID,
 					Time:            now,
 					MinRTT:          stats.MinRTT,
@@ -63,7 +64,7 @@ func sample(ctx context.Context, conns *connRegistry, cfg serveConfig) {
 				})
 				// A missed sample is not worth stopping the server for.
 				if err != nil && ctx.Err() == nil {
-					slog.Error("sample connection", "conn", t.id, "err", err)
+					slog.Error("sample connection", "conn", t.ID, "err", err)
 				}
 			}
 		}
