@@ -962,6 +962,25 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 		justify-content: flex-end;
 		margin-top: 0.5rem;
 	}
+
+	/* The admin's figures are not tracks: one per line, each with its label. */
+	.report tbody tr {
+		display: block;
+		margin-bottom: 0.75rem;
+		border: 1px solid var(--wing);
+	}
+
+	.report tbody tr > td:nth-child(n) {
+		display: flex;
+		gap: 1rem;
+		justify-content: space-between;
+		text-align: right;
+	}
+
+	.report td::before {
+		content: attr(data-label);
+		color: var(--smoke);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

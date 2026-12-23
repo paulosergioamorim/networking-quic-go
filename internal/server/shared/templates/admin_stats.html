@@ -9,7 +9,7 @@
 		</header>
 		<div id="connections" hx-get="/admin/stats" hx-trigger="every 2s" hx-select="#connections" hx-swap="outerHTML">
 			{{if .Conns}}
-				<table class="tracks">
+				<table class="tracks report">
 					<caption class="visually-hidden">Conexões ativas agora</caption>
 					<thead>
 						<tr>
@@ -23,11 +23,11 @@
 					<tbody>
 						{{range .Conns}}
 							<tr>
-								<td>{{or .User "—"}}</td>
-								<td>{{.Addr}}</td>
-								<td>{{millis .Stats.SmoothedRTT}}</td>
-								<td>{{.Stats.BytesSent}}</td>
-								<td>{{.Stats.BytesReceived}}</td>
+								<td data-label="Usuário">{{or .User "—"}}</td>
+								<td data-label="Endereço">{{.Addr}}</td>
+								<td data-label="RTT">{{millis .Stats.SmoothedRTT}}</td>
+								<td data-label="Bytes enviados">{{.Stats.BytesSent}}</td>
+								<td data-label="Bytes recebidos">{{.Stats.BytesReceived}}</td>
 							</tr>
 						{{end}}
 					</tbody>
@@ -37,7 +37,7 @@
 			{{end}}
 			<h2>Histórico</h2>
 			{{if .History}}
-				<table class="tracks">
+				<table class="tracks report">
 					<caption class="visually-hidden">Histórico de amostras</caption>
 					<thead>
 						<tr>
@@ -53,13 +53,13 @@
 					<tbody>
 						{{range .History}}
 							<tr>
-								<td>{{.Time.Format "02/01 15:04:05"}}</td>
-								<td>{{.User}}</td>
-								<td>{{.Conn}}</td>
-								<td>{{millis .SmoothedRTT}}</td>
-								<td>{{.BytesSent}}</td>
-								<td>{{.BytesReceived}}</td>
-								<td>{{.PacketsLost}}</td>
+								<td data-label="Horário">{{.Time.Format "02/01 15:04:05"}}</td>
+								<td data-label="Usuário">{{.User}}</td>
+								<td data-label="Conexão">{{.Conn}}</td>
+								<td data-label="RTT">{{millis .SmoothedRTT}}</td>
+								<td data-label="Bytes enviados">{{.BytesSent}}</td>
+								<td data-label="Bytes recebidos">{{.BytesReceived}}</td>
+								<td data-label="Pacotes perdidos">{{.PacketsLost}}</td>
 							</tr>
 						{{end}}
 					</tbody>

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 
@@ -147,5 +148,29 @@ func TestTracksFitANarrowScreen(t *testing.T) {
 			t.Errorf("%s on a 375 px screen: page %v px wide, title %v px, %v buttons off screen",
 				path, got["page"], got["title"], got["outside"])
 		}
+	}
+}
+
+// Without the header on screen, each figure has to say what it is.
+func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
+	st, page, userID, _ := signedIn(t)
+	ctx := context.Background()
+	must(t, st.SetAdmin(ctx, "ana", true))
+	must(t, st.AddConnSample(ctx, store.ConnSample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
+	must(t, page.SetViewportSize(375, 667))
+	must(t, goTo(page, "/admin/stats"))
+
+	labels, err := page.Evaluate(`() => [...document.querySelectorAll("tbody td")]
+		.map((td) => getComputedStyle(td, "::before").content).join()`)
+	must(t, err)
+	want := `"Horário","Usuário","Conexão","RTT","Bytes enviados","Bytes recebidos","Pacotes perdidos"`
+	got := strings.ReplaceAll(labels.(string), ` / ""`, "")
+	if got != want {
+		t.Errorf("cell labels on a 375 px screen: %s, want %s", got, want)
+	}
+	width, err := page.Evaluate(`document.documentElement.scrollWidth`)
+	must(t, err)
+	if width != 375 {
+		t.Errorf("page is %v px wide on a 375 px screen", width)
 	}
 }

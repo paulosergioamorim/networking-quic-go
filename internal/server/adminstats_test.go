@@ -51,8 +51,8 @@ func TestAdminStatsListsActiveConnections(t *testing.T) {
 // connectionRow matches the table row of a connection of user: name, address,
 // RTT and bytes each way.
 func connectionRow(user string) *regexp.Regexp {
-	return regexp.MustCompile(`<td>` + user + `</td>\s*<td>127\.0\.0\.1:\d+</td>\s*` +
-		`<td>\d+\.\d{2} ms</td>\s*<td>[1-9]\d*</td>\s*<td>[1-9]\d*</td>`)
+	return regexp.MustCompile(`<td[^>]*>` + user + `</td>\s*<td[^>]*>127\.0\.0\.1:\d+</td>\s*` +
+		`<td[^>]*>\d+\.\d{2} ms</td>\s*<td[^>]*>[1-9]\d*</td>\s*<td[^>]*>[1-9]\d*</td>`)
 }
 
 // h3User registers username over an HTTP/3 connection of its own, and returns
@@ -194,8 +194,8 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	}
 
 	row := func(clock, sent string) string {
-		return `<td>09/03 ` + clock + `</td>\s*<td>tester</td>\s*<td>ABCDEFGH</td>\s*` +
-			`<td>1\.50 ms</td>\s*<td>` + sent + `</td>\s*<td>333</td>\s*<td>4</td>`
+		return `<td[^>]*>09/03 ` + clock + `</td>\s*<td[^>]*>tester</td>\s*<td[^>]*>ABCDEFGH</td>\s*` +
+			`<td[^>]*>1\.50 ms</td>\s*<td[^>]*>` + sent + `</td>\s*<td[^>]*>333</td>\s*<td[^>]*>4</td>`
 	}
 	if !strings.Contains(body(), `<caption class="visually-hidden">Histórico de amostras</caption>`) {
 		t.Error("the history table has no caption")
