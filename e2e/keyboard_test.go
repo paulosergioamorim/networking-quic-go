@@ -111,3 +111,37 @@ func TestFocusFollowsTheMovedTrack(t *testing.T) {
 	// At the top there is no further up, so the other button takes the focus.
 	enter("cab", "Descer c")
 }
+
+func TestFocusStaysInTheListAfterRemoving(t *testing.T) {
+	st, page, userID, playlist := signedIn(t)
+	ctx := context.Background()
+	for _, title := range []string{"a", "b", "c"} {
+		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		must(t, err)
+		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	}
+	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
+	must(t, page.Locator(`button[aria-label="Remover b"]`).Focus())
+
+	for _, want := range []string{
+		"Remover c",        // the track that took its place
+		"Remover a",        // the last one was removed, so the one before
+		"Nome da playlist", // nothing left in the list: the heading
+	} {
+		must(t, page.Keyboard().Press("Enter"))
+		waitForFocus(t, page, want)
+	}
+}
+
+// waitForFocus waits for htmx to settle with the focus on the element named label.
+func waitForFocus(t *testing.T, page playwright.Page, label string) {
+	t.Helper()
+	_, err := page.WaitForFunction(
+		`label => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+			document.activeElement.getAttribute("aria-label") === label`,
+		label)
+	if err != nil {
+		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+		t.Fatalf("want focus on %q, it is on %v: %v", label, got, err)
+	}
+}

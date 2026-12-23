@@ -40,3 +40,15 @@ document.addEventListener("htmx:afterSettle", (event) => {
 	// The first and last rows have one of the two buttons disabled.
 	(row.querySelector(`[data-move="${pressed.dataset.move}"]:enabled`) ?? row.querySelector("[data-move]:enabled")).focus();
 });
+
+// The removed row takes its button along, so the focus goes to the track that
+// took its place, or to the one before, or to the heading of an emptied list.
+document.addEventListener("htmx:afterSettle", (event) => {
+	const position = event.detail.requestConfig?.elt.dataset.remove;
+	if (position === undefined) {
+		return;
+	}
+	const buttons = document.querySelectorAll("[data-remove]");
+	const next = buttons[Math.min(position, buttons.length - 1)] ?? document.querySelector("#content h1 input");
+	next.focus();
+});
