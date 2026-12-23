@@ -174,3 +174,19 @@ func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
 		t.Errorf("page is %v px wide on a 375 px screen", width)
 	}
 }
+
+// Some phones are barely 300 px wide, and the bar itself never leaves the
+// screen: it is what is inside that can.
+func TestPlayBarControlsFitANarrowScreen(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, page.SetViewportSize(305, 600))
+	must(t, goTo(page, "/"))
+
+	outside, err := page.Evaluate(`() => [...document.querySelectorAll(".playbar :is(button, input, .time)")]
+		.filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > innerWidth)
+		.map((el) => el.className)`)
+	must(t, err)
+	if len(outside.([]any)) != 0 {
+		t.Errorf("past the edge of a 305 px screen: %q", outside)
+	}
+}

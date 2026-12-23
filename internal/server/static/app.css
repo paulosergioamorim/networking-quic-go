@@ -915,7 +915,8 @@ input.track-artist:focus { border-bottom-color: var(--amber); }
 	.menu .nav a[aria-current="page"] { background: var(--stage); }
 
 	.playbar {
-		grid-template-columns: 1fr;
+		/* Not 1fr, which never gets narrower than the range input's own width. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.75rem;
 		align-content: center;
 		padding: 0 1rem;
