@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -201,5 +202,44 @@ func TestSkipLinkJumpsToTheContent(t *testing.T) {
 	must(t, err)
 	if inContent != true {
 		t.Error("Tab after the skip link did not land in the content")
+	}
+}
+
+// WCAG 1.4.11 asks 3:1 between the boundary of a field and what surrounds it.
+func TestFieldBordersAreVisible(t *testing.T) {
+	st, page, _, _ := signedIn(t)
+	// A row, for its choice of playlist.
+	_, _, err := st.AddSong(context.Background(), store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	must(t, err)
+	for _, tt := range []struct{ path, field string }{
+		{"/", `.upload input[name="title"]`},
+		{"/", ".add-to select"},
+		{"/playlists", ".new-playlist input"},
+		{"/login", ".gate-form input"},
+	} {
+		if tt.path == "/login" {
+			must(t, page.Context().ClearCookies())
+		}
+		must(t, goTo(page, tt.path))
+		ratio, err := page.Locator(tt.field).First().Evaluate(`field => {
+			const luminance = color => color.match(/[\d.]+/g).slice(0, 3)
+				.map(c => c / 255)
+				.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+				.reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+			const opaque = color => !/rgba\(.*, 0\)$/.test(color);
+			let around = field.parentElement;
+			while (!opaque(getComputedStyle(around).backgroundColor)) around = around.parentElement;
+			const border = getComputedStyle(field).borderTopColor;
+			if (!opaque(border)) return 1;
+			const [low, high] = [border, getComputedStyle(around).backgroundColor].map(luminance).sort((a, b) => a - b);
+			return (high + 0.05) / (low + 0.05);
+		}`, nil)
+		must(t, err)
+		// A whole ratio, such as 1, comes back as an int.
+		got, err := strconv.ParseFloat(fmt.Sprint(ratio), 64)
+		must(t, err)
+		if got < 3 {
+			t.Errorf("%s on %s: border contrast %.2f, want at least 3", tt.field, tt.path, got)
+		}
 	}
 }
