@@ -106,6 +106,14 @@ func TestAddToPlaylistFromPopup(t *testing.T) {
 	must(t, page.Locator(`button[aria-label="Adicionar a à playlist"]`).Click())
 	must(t, popup.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "rock"}).Click())
 	must(t, popup.GetByText("Adicionada a rock").WaitFor())
+	// The message stays long enough to be read, then the popup goes by itself.
+	if err := popup.WaitFor(playwright.LocatorWaitForOptions{State: playwright.WaitForSelectorStateHidden}); err != nil {
+		t.Fatalf("popup never closed after adding: %v", err)
+	}
+	must(t, page.Locator(`button[aria-label="Adicionar a à playlist"]`).Click())
+	if text, err := popup.Locator("output").TextContent(); err != nil || text != "" {
+		t.Errorf("message on reopening: %q, err %v; want none", text, err)
+	}
 
 	songs, err := st.PlaylistSongs(ctx, userID, playlist)
 	must(t, err)

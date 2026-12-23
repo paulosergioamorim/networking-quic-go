@@ -73,3 +73,25 @@ document.addEventListener("htmx:afterSettle", (event) => {
 		document.querySelector("[command=show-modal]").focus();
 	}
 });
+
+// The popup of a song closes by itself once the answer has had time to be read,
+// and forgets it, so that it opens clean the next time.
+(() => {
+	const timers = new WeakMap();
+
+	document.addEventListener("htmx:afterSwap", (event) => {
+		const menu = event.detail.target.closest(".add-menu");
+		if (menu?.matches(":popover-open")) {
+			clearTimeout(timers.get(menu));
+			timers.set(menu, setTimeout(() => menu.hidePopover(), 2000));
+		}
+	});
+
+	// toggle does not bubble, hence the capture phase.
+	document.addEventListener("toggle", (event) => {
+		if (event.target.matches(".add-menu") && event.newState === "closed") {
+			clearTimeout(timers.get(event.target));
+			event.target.querySelector("output").textContent = "";
+		}
+	}, true);
+})();
