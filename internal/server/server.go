@@ -14,13 +14,13 @@ import (
 //go:embed static
 var staticFS embed.FS
 
-// defaultMaxUpload is the largest upload request accepted unless WithMaxUpload
+// DefaultMaxUpload is the largest upload request accepted unless WithMaxUpload
 // says otherwise.
-const defaultMaxUpload = 20 << 20
+const DefaultMaxUpload = 20 << 20
 
-// defaultQuota is how many bytes of audio each user may upload unless WithQuota
+// DefaultQuota is how many bytes of audio each user may upload unless WithQuota
 // says otherwise.
-const defaultQuota = 500 << 20
+const DefaultQuota = 500 << 20
 
 type handlerConfig struct {
 	hashParams auth.Params
@@ -48,7 +48,7 @@ func WithQuota(n int64) Option {
 }
 
 func New(st *store.Store, opts ...Option) http.Handler {
-	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: defaultMaxUpload, quota: defaultQuota}
+	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: DefaultMaxUpload, quota: DefaultQuota}
 	for _, opt := range opts {
 		opt(&cfg)
 	}

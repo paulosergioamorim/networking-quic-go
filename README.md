@@ -130,6 +130,8 @@ go run ./cmd/server
 | `-keylog` | (desligado) | Grava os segredos TLS neste arquivo, para o Wireshark decifrar o tráfego. **Só em desenvolvimento**: com o arquivo, qualquer um decifra as conexões |
 | `-metrics-interval` | (desligado) | Grava as métricas de cada conexão QUIC com usuário logado neste intervalo (ex.: `10s`), na tabela `conn_samples` |
 | `-metrics-retention` | `24h` | Com a amostragem ligada, apaga as amostras mais antigas que isto (`0`: guarda todas) |
+| `-max-upload` | `20971520` (20 MiB) | Maior upload aceito, em bytes. Conta o corpo inteiro da requisição |
+| `-quota` | `524288000` (500 MiB) | Bytes de áudio que cada usuário pode enviar. `server import` não conta |
 
 Ctrl-C encerra o servidor de forma limpa.
 
