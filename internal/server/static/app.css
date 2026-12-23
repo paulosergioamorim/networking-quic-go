@@ -359,12 +359,7 @@ code {
 .add-button svg {
 	width: 100%;
 	height: 100%;
-	fill: none;
-	stroke: currentColor;
 }
-
-.add-button circle { stroke-width: 1; }
-.add-button path { stroke-width: 2; }
 
 .add-button:hover { color: var(--chalk); }
 
