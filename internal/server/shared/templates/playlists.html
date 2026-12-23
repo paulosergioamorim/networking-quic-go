@@ -8,13 +8,23 @@
 			<h1>Playlists</h1>
 			<p class="stage-meta">{{len .Playlists}} {{if eq (len .Playlists) 1}}playlist{{else}}playlists{{end}}</p>
 		</header>
-		<form method="post" action="/playlists" class="new-playlist" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
-			<label>Nova playlist <input id="new-playlist-name" name="name" required></label>
-			<button class="btn-primary">Criar</button>
-		</form>
-		{{with .Error}}
-			<p class="form-error" role="alert">{{.}}</p>
-		{{end}}
+		<button type="button" class="btn-secondary open-modal" commandfor="new-playlist" command="show-modal">
+			<svg viewBox="0 0 32 32" aria-hidden="true"><use href="/static/add.svg#icon"/></svg>
+			Nova playlist
+		</button>
+		<dialog id="new-playlist" class="modal" aria-labelledby="new-playlist-title">
+			<header class="modal-header">
+				<h2 id="new-playlist-title">Nova playlist</h2>
+				<button type="button" class="row-action" commandfor="new-playlist" command="close">Fechar</button>
+			</header>
+			<form method="post" action="/playlists" class="new-playlist" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
+				<label>Nome<input id="new-playlist-name" name="name" required autofocus></label>
+				{{with .Error}}
+					<p class="form-error" role="alert">{{.}}</p>
+				{{end}}
+				<button class="btn-primary">Criar</button>
+			</form>
+		</dialog>
 		{{if .Playlists}}
 			<ul class="playlists" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 				{{range .Playlists}}

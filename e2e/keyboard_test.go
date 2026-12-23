@@ -171,15 +171,17 @@ func TestDeletingAPlaylistFocusesTheHeading(t *testing.T) {
 	}
 }
 
+// The field goes away with the modal, so the focus goes back to what opened it.
 func TestCreatingAPlaylistKeepsTheFocus(t *testing.T) {
 	_, page, _, _ := signedIn(t)
 	must(t, goTo(page, "/playlists"))
+	openNewPlaylist(t, page)
 	name := page.Locator(".new-playlist input")
 	must(t, name.Fill("metal"))
 	must(t, name.Press("Enter"))
 	must(t, page.Locator(`.playlists a:text-is("metal")`).WaitFor())
 	_, err := page.WaitForFunction(`() => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
-		document.activeElement.matches(".new-playlist input")`, nil)
+		document.activeElement.matches("[commandfor=new-playlist][command=show-modal]")`, nil)
 	if err != nil {
 		got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
 		t.Fatalf("after creating the focus is on %v: %v", got, err)

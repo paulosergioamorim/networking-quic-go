@@ -60,3 +60,16 @@ document.addEventListener("htmx:afterSettle", (event) => {
 		document.querySelector("#content h1 input").focus();
 	}
 });
+
+// A refused name comes back as a whole page, with the dialog closed over the error.
+htmx.onLoad((root) => {
+	root.querySelector("dialog:has(.form-error)")?.showModal();
+});
+
+// Creating a playlist swaps out the dialog along with the field that had the
+// focus, so it goes back to the button that opens it.
+document.addEventListener("htmx:afterSettle", (event) => {
+	if (event.detail.requestConfig?.elt.matches(".new-playlist") && !document.querySelector("dialog[open]")) {
+		document.querySelector("[command=show-modal]").focus();
+	}
+});

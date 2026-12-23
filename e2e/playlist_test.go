@@ -114,6 +114,37 @@ func TestAddToPlaylistFromPopup(t *testing.T) {
 	}
 }
 
+func TestNewPlaylistOpensInAModal(t *testing.T) {
+	_, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/playlists"))
+	dialog := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Nova playlist"})
+	name := dialog.GetByLabel("Nome")
+	if visible, err := dialog.IsVisible(); err != nil || visible {
+		t.Fatalf("dialog on arrival: visible %v, err %v", visible, err)
+	}
+
+	openNewPlaylist(t, page)
+	// Spaces pass the browser's "required", so it is the server that refuses them.
+	must(t, name.Fill("   "))
+	must(t, name.Press("Enter"))
+	if err := dialog.GetByRole("alert").WaitFor(); err != nil {
+		t.Fatalf("blank name: the error never showed in the dialog: %v", err)
+	}
+	if modal, err := dialog.Evaluate(`dialog => dialog.matches(":modal")`, nil); err != nil || modal != true {
+		t.Fatalf("blank name: dialog modal: %v, err %v", modal, err)
+	}
+
+	must(t, name.Fill("samba"))
+	must(t, name.Press("Enter"))
+	must(t, page.Locator(`.playlists a:text-is("samba")`).WaitFor())
+	must(t, dialog.WaitFor(playwright.LocatorWaitForOptions{State: playwright.WaitForSelectorStateHidden}))
+}
+
+func openNewPlaylist(t *testing.T, page playwright.Page) {
+	t.Helper()
+	must(t, page.GetByRole("button", playwright.PageGetByRoleOptions{Name: "Nova playlist"}).Click())
+}
+
 // The play button takes the number's place, which must not push anything around.
 func TestHoverDoesNotShiftTheTracks(t *testing.T) {
 	ctx := context.Background()
@@ -392,6 +423,7 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 	click(`.nav a:text-is("Playlists")`)
 	at("menu to playlists", "/playlists", "Playlists", "Playlists")
 
+	openNewPlaylist(t, page)
 	must(t, page.Locator(".new-playlist [name=name]").Fill("samba"))
 	click(".new-playlist button")
 	must(t, page.Locator(`.playlists a:text-is("samba")`).WaitFor())
