@@ -33,3 +33,14 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 		event.detail.isError = false;
 	}
 });
+
+// Following a link swaps #content without loading a page, so the focus is moved to
+// the new heading for a screen reader to announce it. Forms keep theirs.
+document.addEventListener("htmx:afterSettle", (event) => {
+	if (!event.detail.boosted || !event.detail.requestConfig.elt.matches("a")) {
+		return;
+	}
+	const heading = document.querySelector("#content h1");
+	heading.tabIndex = -1;
+	heading.focus();
+});

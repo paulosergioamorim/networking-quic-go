@@ -2,7 +2,10 @@
 
 package e2e
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // The sidebar is not swapped when htmx changes pages, so the script has to move
 // its highlight.
@@ -19,6 +22,31 @@ func TestSidebarMarksTheCurrentPage(t *testing.T) {
 		if err != nil {
 			current, _ := page.Locator(`.nav a[aria-current="page"]`).AllTextContents()
 			t.Fatalf("on %s the sidebar marks %v: %v", path, current, err)
+		}
+	}
+}
+
+// The link that was followed may be swapped out, and either way a screen reader
+// says nothing about the new content unless the focus moves to it.
+func TestNavigationFocusesTheHeading(t *testing.T) {
+	_, page, _, playlist := signedIn(t)
+	must(t, goTo(page, "/"))
+
+	for _, step := range []struct{ link, heading string }{
+		{`.nav a[href="/playlists"]`, "Playlists"},
+		// A link inside the content, which the swap removes.
+		{fmt.Sprintf(`.playlists a[href="/playlists/%d"]`, playlist), ""},
+		{".wordmark", "Catálogo"},
+	} {
+		must(t, page.Locator(step.link).Press("Enter"))
+		_, err := page.WaitForFunction(
+			`heading => !document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling") &&
+				document.activeElement.matches("h1") &&
+				document.activeElement.textContent.trim() === heading`,
+			step.heading)
+		if err != nil {
+			got, _ := page.Evaluate(`document.activeElement.outerHTML.slice(0, 80)`)
+			t.Fatalf("after %s the focus is on %v: %v", step.link, got, err)
 		}
 	}
 }
