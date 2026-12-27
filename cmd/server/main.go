@@ -45,7 +45,7 @@ func main() {
 func runImport(args []string) error {
 	fs := flag.NewFlagSet("import", flag.ExitOnError)
 	dbPath := fs.String("db", "music.db", "SQLite database file")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 	if fs.NArg() != 1 {
 		return fmt.Errorf("usage: server import [-db music.db] <dir>")
 	}
@@ -66,7 +66,7 @@ func runImport(args []string) error {
 func runAdmin(args []string) error {
 	fs := flag.NewFlagSet("admin", flag.ExitOnError)
 	dbPath := fs.String("db", "music.db", "SQLite database file")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 	action := fs.Arg(0)
 	if fs.NArg() != 2 || action != "grant" && action != "revoke" {
 		return fmt.Errorf("usage: server admin [-db music.db] grant|revoke <username>")
@@ -91,7 +91,7 @@ func runServe(args []string) error {
 	metricsRetention := fs.Duration("metrics-retention", 24*time.Hour, "while sampling, discard metrics older than this (0: keep all)")
 	maxUpload := fs.Int64("max-upload", server.DefaultMaxUpload, "largest upload accepted, in bytes")
 	quota := fs.Int64("quota", server.DefaultQuota, "bytes of audio each user may upload")
-	fs.Parse(args)
+	_ = fs.Parse(args)
 
 	cert, err := tls.LoadX509KeyPair(*certFile, *keyFile)
 	if err != nil {
