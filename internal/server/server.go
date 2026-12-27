@@ -12,7 +12,7 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/session"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/stats"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/upload"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -70,7 +70,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	session.Routes(public, st, cfg.hashParams)
 	catalog.Routes(protected, st)
 	player.Routes(protected, st)
-	upload.Routes(protected, st, cfg.maxUpload, cfg.quota)
+	uploads.Routes(protected, st, cfg.maxUpload, cfg.quota)
 	playlists.Routes(protected, st)
 	stats.Routes(protected, st)
 	session.SessionRoutes(protected, st)
