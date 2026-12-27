@@ -34,6 +34,8 @@ func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
 	data := playerData{Song: songs[i]}
 	if i+1 < len(songs) {
 		data.Next = fmt.Sprintf("/player?song=%d", songs[i+1].ID)
+	} else {
+		data.Next = fmt.Sprintf("/player?song=%d", songs[0].ID)
 	}
 	return data, nil
 }
