@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+{{- template "head" "Envios"}}
+<body class="app">
+	{{- template "sidebar" .Nav}}
+	<main id="content" class="stage" tabindex="-1" hx-history-elt>
+		<header class="stage-header">
+			<h1>Envios</h1>
+			<p class="stage-meta" id="upload-summary" role="status">Nenhum envio nesta sessão.</p>
+		</header>
+		<button type="button" class="btn-secondary retry-all" hidden>Tentar de novo os que falharam</button>
+		<ul class="upload-queue" id="upload-queue" aria-label="Arquivos"></ul>
+	</main>
+	{{- template "playbar"}}
+</body>
+</html>

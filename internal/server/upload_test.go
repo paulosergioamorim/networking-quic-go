@@ -460,3 +460,20 @@ func TestCatalogUploadsFilesAndFolders(t *testing.T) {
 		t.Errorf("GET /static/upload.js: got %d, want 200", code)
 	}
 }
+
+// The queue itself lives in the browser, kept by upload.js: the page only gives
+// it a place.
+func TestUploadQueuePage(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/uploads", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /uploads: got %d, want 200", rec.Code)
+	}
+	for _, want := range []string{`<a href="/uploads" aria-current="page">Envios</a>`, `id="upload-queue"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("page lacks %s", want)
+		}
+	}
+}

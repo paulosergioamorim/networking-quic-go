@@ -28,6 +28,7 @@
 		<div id="menu" class="menu" popover>
 			<ul class="nav" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 				<li><a href="/"{{if eq .Current "catalog"}} aria-current="page"{{end}}>Catálogo</a></li>
+				<li><a href="/uploads"{{if eq .Current "uploads"}} aria-current="page"{{end}}>Envios</a></li>
 				<li><a href="/playlists"{{if eq .Current "playlists"}} aria-current="page"{{end}}>Playlists</a></li>
 				<li><a href="/stats"{{if eq .Current "stats"}} aria-current="page"{{end}}>Conexão</a></li>
 				{{if .Admin}}

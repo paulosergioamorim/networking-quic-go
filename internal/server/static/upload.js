@@ -1,28 +1,134 @@
-// Sends each picked file in its own POST /songs, one at a time, so that the size
-// limit, the quota and the errors stay per file.
+// The upload queue. Each picked file is sent in its own POST /songs, one at a
+// time, so that the size limit, the quota and the errors stay per file. The
+// queue is in memory: it goes on across pages, but not across a reload.
 (() => {
+	const items = [];
+	let sending = false;
+	let source;
+
 	// A folder brings everything in it, and accept does not apply to it.
 	const inFolder = (form) => [...form.elements.folder.files];
 	const isMP3 = (file) => file.name.toLowerCase().endsWith(".mp3");
 	const picked = (form) => [...form.elements.files.files, ...inFolder(form).filter(isMP3)];
 
-	const paragraph = (text, className = "") => {
-		const p = document.createElement("p");
-		p.textContent = text;
-		p.className = className;
-		return p;
+	const element = (tag, className = "", text = "") => {
+		const node = document.createElement(tag);
+		node.className = className;
+		node.textContent = text;
+		return node;
+	};
+
+	const count = (state) => items.filter((item) => item.state === state).length;
+
+	// Brings the queue page up to date, if it is the one showing.
+	const show = () => {
+		const list = document.querySelector("#upload-queue");
+		if (!list || items.length === 0) {
+			return;
+		}
+		// The rows are kept, not rebuilt, so that the focus stays where it is.
+		list.append(...items.map((item) => item.row).filter((row) => row.parentNode !== list));
+		const pending = count("queued") + count("sending");
+		document.querySelector("#upload-summary").textContent =
+			`${count("done")} de ${items.length} enviados, ${pending} na fila, ${count("failed")} com falha.`;
+		document.querySelector(".retry-all").hidden = count("failed") === 0;
+	};
+
+	const setState = (item, state, message) => {
+		item.state = state;
+		item.row.dataset.state = state;
+		item.status.textContent = message;
+		item.retry.hidden = state !== "failed";
+		show();
+	};
+
+	const newItem = (file, fields) => {
+		const name = file.webkitRelativePath || file.name;
+		const row = element("li");
+		row.tabIndex = -1;
+		const status = element("p", "upload-state");
+		const retry = element("button", "row-action upload-retry", "Tentar de novo");
+		retry.type = "button";
+		retry.append(element("span", "visually-hidden", ` o envio de ${name}`));
+		row.append(element("p", "upload-name", name), status, retry);
+		const item = { file, fields, row, status, retry };
+		items.push(item);
+		setState(item, "queued", "Na fila");
+		return item;
 	};
 
 	// The requests come from an element of their own, outside #content, so that
-	// the batch goes on when the page changes. It is not the form, or htmx would
+	// the queue goes on when the page changes. It is not the form, or htmx would
 	// send every picked file along.
 	const sender = () => {
-		const element = document.createElement("div");
-		element.setAttribute("hx-encoding", "multipart/form-data");
-		element.hidden = true;
-		document.body.append(element);
-		return element;
+		if (!source) {
+			source = element("div");
+			source.setAttribute("hx-encoding", "multipart/form-data");
+			source.hidden = true;
+			document.body.append(source);
+		}
+		return source;
 	};
+
+	const send = async (item) => {
+		setState(item, "sending", "Enviando…");
+		const answer = element("div");
+		sender().append(answer);
+		// A network error rejects. Sending a file again is safe: the server
+		// recognizes audio it already has.
+		await htmx.ajax("POST", "/songs", {
+			source: sender(),
+			target: answer,
+			swap: "innerHTML",
+			values: { ...item.fields, file: item.file },
+		}).catch(() => {});
+		// Error statuses other than 413 and 422 are not swapped in.
+		const message = answer.querySelector("p")?.textContent;
+		const refused = answer.querySelector(".form-error") !== null;
+		answer.remove();
+		setState(item, message && !refused ? "done" : "failed", message || "Falha no envio.");
+	};
+
+	const run = async () => {
+		if (sending) {
+			return;
+		}
+		sending = true;
+		let item;
+		while ((item = items.find((each) => each.state === "queued"))) {
+			await send(item);
+		}
+		sending = false;
+	};
+
+	const requeue = (failed) => {
+		for (const item of failed) {
+			setState(item, "queued", "Na fila");
+		}
+		run();
+	};
+
+	document.addEventListener("click", (event) => {
+		const retry = event.target.closest(".upload-retry");
+		if (retry) {
+			const item = items.find((each) => each.retry === retry);
+			// The button is about to be hidden, and would take the focus along.
+			item.row.focus();
+			requeue([item]);
+		} else if (event.target.closest(".retry-all")) {
+			requeue(items.filter((item) => item.state === "failed"));
+			document.querySelector("#content").focus();
+		}
+	});
+
+	htmx.onLoad(show);
+
+	// Leaving or reloading drops the files still to be sent.
+	window.addEventListener("beforeunload", (event) => {
+		if (items.some((item) => item.state !== "done")) {
+			event.preventDefault();
+		}
+	});
 
 	// A title or an artist describes one song, so they are off for a batch.
 	const toggleFields = (form) => {
@@ -44,7 +150,7 @@
 		}
 	});
 
-	document.addEventListener("submit", async (event) => {
+	document.addEventListener("submit", (event) => {
 		const form = event.target;
 		if (!form.matches(".upload")) {
 			return;
@@ -53,7 +159,7 @@
 		const result = form.querySelector("#upload-result");
 		const files = picked(form);
 		if (files.length === 0) {
-			result.replaceChildren(paragraph("Escolha um arquivo MP3 ou uma pasta com MP3."));
+			result.replaceChildren(element("p", "", "Escolha um arquivo MP3 ou uma pasta com MP3."));
 			return;
 		}
 		const fields = {};
@@ -62,49 +168,19 @@
 			fields.artist = form.elements.artist.value;
 		}
 		const ignored = inFolder(form).filter((file) => !isMP3(file)).length;
-		const progress = paragraph("");
-		result.replaceChildren(progress);
-		const button = form.querySelector("button");
-		button.disabled = true;
-
-		const source = sender();
-
-		let failed = 0;
-		for (const [i, file] of files.entries()) {
-			progress.textContent = `Enviando ${i + 1} de ${files.length}…`;
-			const answer = document.createElement("div");
-			result.append(paragraph(file.webkitRelativePath || file.name, "upload-name"), answer);
-			// A network error rejects.
-			await htmx.ajax("POST", "/songs", {
-				source,
-				target: answer,
-				swap: "innerHTML",
-				values: { ...fields, file },
-			}).catch(() => {});
-			// Error statuses other than 413 and 422 are not swapped in.
-			if (!answer.hasChildNodes()) {
-				answer.append(paragraph("Falha no envio."));
-				failed++;
-			} else if (answer.querySelector(".form-error")) {
-				failed++;
-			}
+		for (const file of files) {
+			newItem(file, fields);
 		}
-
-		source.remove();
-		progress.textContent = `${files.length - failed} de ${files.length} enviados.` +
-			(ignored > 0 ? ` Ignorados por não serem MP3: ${ignored}.` : "");
-		button.disabled = false;
-		if (failed === 0) {
-			form.reset();
-		}
+		result.replaceChildren(element("p", "",
+			`${files.length === 1 ? "1 arquivo" : `${files.length} arquivos`} na fila. Acompanhe em Envios.` +
+			(ignored > 0 ? ` Ignorados por não serem MP3: ${ignored}.` : "")));
+		form.reset();
+		run();
 	});
 
-	// What the last upload answered is old news once its dialog is closed, unless
-	// it is still going. close does not bubble, hence the capture phase.
+	// What the last upload answered is old news once its dialog is closed. close
+	// does not bubble, hence the capture phase.
 	document.addEventListener("close", (event) => {
-		const form = event.target.querySelector?.(".upload");
-		if (form && !form.querySelector("button:disabled")) {
-			form.querySelector("#upload-result").replaceChildren();
-		}
+		event.target.querySelector?.("#upload-result")?.replaceChildren();
 	}, true);
 })();

@@ -10,6 +10,11 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+// queuePage is what uploads.html shows.
+type queuePage struct {
+	Nav shared.Sidebar
+}
+
 // uploadResult is what upload_result.html shows.
 type uploadResult struct {
 	Song  store.Song  // as the catalog holds it

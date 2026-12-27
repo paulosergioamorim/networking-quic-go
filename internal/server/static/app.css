@@ -224,9 +224,7 @@ code {
 	color: var(--chalk);
 	background: var(--wing);
 }
-#upload-result { overflow-wrap: anywhere; }
 #upload-result p { margin: 0; color: var(--amber); }
-#upload-result .upload-name { margin-top: 0.5rem; color: var(--smoke); font-size: 0.875rem; }
 
 /* Connection statistics. */
 .metrics {
@@ -390,6 +388,27 @@ code {
 }
 
 .playlists a:hover { color: var(--amber); }
+
+.upload-queue {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.upload-queue li {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0.25rem 1rem;
+	align-items: center;
+	padding: 0.75rem;
+	border-bottom: 1px solid var(--wing);
+	overflow-wrap: anywhere;
+}
+.upload-queue p { grid-column: 1; margin: 0; }
+.upload-queue .upload-name { font-weight: 600; }
+.upload-queue .upload-state { color: var(--smoke); font-size: 0.875rem; }
+.upload-queue [data-state="failed"] .upload-state { color: var(--amber); }
+.upload-queue .upload-retry { grid-area: 1 / 2 / span 2; }
+.retry-all { margin-bottom: 1rem; }
 
 .tracks .col-add { width: 1%; white-space: nowrap; }
 
