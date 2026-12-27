@@ -85,7 +85,7 @@ func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id 
 		shared.ServerError(w, "show playlist", err)
 		return
 	}
-	shared.RenderStatus(w, code, "playlist.html", page)
+	views.RenderStatus(w, code, "playlist.html", page)
 }
 
 func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, code int, formError string) {
@@ -99,5 +99,5 @@ func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, co
 		shared.ServerError(w, "list playlists", err)
 		return
 	}
-	shared.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})
+	views.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})
 }

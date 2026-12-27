@@ -68,7 +68,7 @@ func adminStats(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "admin stats", err)
 			return
 		}
-		shared.Render(w, "admin_stats.html", adminStatsPage{Nav: nav, Conns: rows, History: history})
+		views.Render(w, "admin_stats.html", adminStatsPage{Nav: nav, Conns: rows, History: history})
 	}
 }
 

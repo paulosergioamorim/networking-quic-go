@@ -27,7 +27,7 @@ func uploadQueue(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "uploads", err)
 			return
 		}
-		shared.Render(w, "uploads.html", queuePage{Nav: nav})
+		views.Render(w, "uploads.html", queuePage{Nav: nav})
 	}
 }
 

@@ -37,7 +37,7 @@ func player(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "player", err)
 			return
 		}
-		shared.Render(w, "player.html", data)
+		views.Render(w, "player.html", data)
 	}
 }
 

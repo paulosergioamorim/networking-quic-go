@@ -79,7 +79,7 @@ func moreTracks(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "more tracks", err)
 			return
 		}
-		shared.Render(w, "track-rows", page)
+		views.Render(w, "track-rows", page)
 	}
 }
 
@@ -199,6 +199,6 @@ func addToPlaylist(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "add to playlist", err)
 			return
 		}
-		shared.Render(w, "added.html", playlist.Name)
+		views.Render(w, "added.html", playlist.Name)
 	}
 }

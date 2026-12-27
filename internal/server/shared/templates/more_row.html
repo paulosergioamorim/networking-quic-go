@@ -1,0 +1,8 @@
+{{/* Loads the rows that follow when it comes into view, or when pressed. */}}
+{{define "more-row" -}}
+	<tr class="more">
+		<td colspan="5">
+			<button type="button" class="row-action" hx-get="{{.}}" hx-trigger="intersect once, click" hx-target="closest tr" hx-swap="outerHTML">Carregar mais</button>
+		</td>
+	</tr>
+{{- end}}

@@ -37,7 +37,7 @@ func (l *attemptLimiter) limit(h http.HandlerFunc, denied loginPage) http.Handle
 		now := time.Now()
 		// IP first: a client already over its limit must not use up the username's.
 		if !l.ip.Allow(clientIP(r), now) || !l.username.Allow(r.PostFormValue("username"), now) {
-			shared.RenderStatus(w, http.StatusTooManyRequests, "login.html", denied)
+			views.RenderStatus(w, http.StatusTooManyRequests, "login.html", denied)
 			return
 		}
 		h(w, r)

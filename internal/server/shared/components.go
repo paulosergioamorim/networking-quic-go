@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"time"
@@ -15,12 +16,25 @@ import (
 //go:embed templates
 var templateFS embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{
+// base holds what pages have in common. It is cloned by NewViews, which only
+// works before its first execution, hence at package initialization.
+var base = template.Must(template.New("").Funcs(template.FuncMap{
 	"dec":      func(i int) int { return i - 1 },
 	"duration": formatDuration,
 	"inc":      func(i int) int { return i + 1 },
 	"millis":   formatMillis,
 }).ParseFS(templateFS, "templates/*.html"))
+
+// Views are the templates of one package, along with the shared ones.
+type Views struct{ templates *template.Template }
+
+// NewViews parses the templates directory of files over the shared templates. It
+// panics on a malformed one, so call it to initialize a package variable.
+func NewViews(files fs.FS) Views {
+	return Views{template.Must(template.Must(base.Clone()).ParseFS(files, "templates/*.html"))}
+}
+
+var common = Views{template.Must(base.Clone())}
 
 // Sidebar is what the sidebar of a page shows: the section it is in, and whether
 // to link to the admin pages.
@@ -36,13 +50,13 @@ func SidebarFor(r *http.Request, st *store.Store, current string) (Sidebar, erro
 
 // Render executes the named template into a buffer first, so a failing
 // template yields a clean 500 instead of a half-written page.
-func Render(w http.ResponseWriter, name string, data any) {
-	RenderStatus(w, http.StatusOK, name, data)
+func (v Views) Render(w http.ResponseWriter, name string, data any) {
+	v.RenderStatus(w, http.StatusOK, name, data)
 }
 
-func RenderStatus(w http.ResponseWriter, code int, name string, data any) {
+func (v Views) RenderStatus(w http.ResponseWriter, code int, name string, data any) {
 	var buf bytes.Buffer
-	if err := templates.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := v.templates.ExecuteTemplate(&buf, name, data); err != nil {
 		ServerError(w, "render "+name, err)
 		return
 	}
@@ -54,7 +68,7 @@ func RenderStatus(w http.ResponseWriter, code int, name string, data any) {
 }
 
 func NotFound(w http.ResponseWriter) {
-	RenderStatus(w, http.StatusNotFound, "notfound.html", nil)
+	common.RenderStatus(w, http.StatusNotFound, "notfound.html", nil)
 }
 
 func ServerError(w http.ResponseWriter, msg string, err error) {

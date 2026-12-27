@@ -23,7 +23,7 @@ func catalog(st *store.Store, template string) http.HandlerFunc {
 			return
 		}
 		// The first rows replace the list, so the count goes along.
-		shared.Render(w, template, struct {
+		views.Render(w, template, struct {
 			Page
 			First bool
 		}{page, cursor(r) == nil})
@@ -52,6 +52,6 @@ func removeSong(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "delete song", err)
 			return
 		}
-		shared.Render(w, "song-count-oob", total)
+		views.Render(w, "song-count-oob", total)
 	}
 }

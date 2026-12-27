@@ -21,6 +21,6 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 			stats := t.Conn.ConnectionStats()
 			page.Conn = &stats
 		}
-		shared.Render(w, "stats.html", page)
+		views.Render(w, "stats.html", page)
 	})
 }

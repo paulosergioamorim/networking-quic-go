@@ -29,7 +29,7 @@ const (
 func Routes(mux *http.ServeMux, st *store.Store, params auth.Params) {
 	hasher := auth.NewHasher(params, auth.NewSemaphore(maxConcurrentHashes))
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		shared.Render(w, "login.html", loginPage{})
+		views.Render(w, "login.html", loginPage{})
 	})
 	attempts := newAttemptLimiter()
 	const tooMany = "Muitas tentativas. Aguarde um minuto."
@@ -46,7 +46,7 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		password := r.PostFormValue("password")
 		if utf8.RuneCountInString(password) < minPasswordLength {
-			shared.RenderStatus(w, http.StatusUnprocessableEntity, "login.html", loginPage{
+			views.RenderStatus(w, http.StatusUnprocessableEntity, "login.html", loginPage{
 				RegisterError: fmt.Sprintf("A senha precisa de pelo menos %d caracteres.", minPasswordLength),
 			})
 			return
@@ -58,7 +58,7 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 		}
 		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
 		if errors.Is(err, store.ErrUsernameTaken) {
-			shared.RenderStatus(w, http.StatusConflict, "login.html", loginPage{RegisterError: "Esse usuário já existe."})
+			views.RenderStatus(w, http.StatusConflict, "login.html", loginPage{RegisterError: "Esse usuário já existe."})
 			return
 		}
 		if err != nil {

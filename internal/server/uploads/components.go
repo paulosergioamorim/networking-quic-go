@@ -26,9 +26,9 @@ func uploaded(w http.ResponseWriter, result uploadResult) {
 		w.Header().Set("HX-Trigger", "catalog-changed")
 		code = http.StatusCreated
 	}
-	shared.RenderStatus(w, code, "upload_result.html", result)
+	views.RenderStatus(w, code, "upload_result.html", result)
 }
 
 func uploadError(w http.ResponseWriter, code int, msg string) {
-	shared.RenderStatus(w, code, "upload_error.html", msg)
+	views.RenderStatus(w, code, "upload_error.html", msg)
 }
