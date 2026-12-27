@@ -379,3 +379,32 @@ func TestDeleteSongOnlyByItsUploader(t *testing.T) {
 		})
 	}
 }
+
+func TestPlaylistPageStartsAfterAPosition(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	playlist, err := st.CreatePlaylist(ctx, ana, "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range "cab" {
+		id, _, err := st.AddSong(ctx, store.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddToPlaylist(ctx, ana, playlist, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page, total, err := st.PlaylistPage(ctx, ana, playlist, 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page) != 1 || page[0].Title != "a" || total != 3 {
+		t.Fatalf("got %+v of %d, want only a of 3", page, total)
+	}
+	if _, _, err := st.PlaylistPage(ctx, ana+1, playlist, -1, 1); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("page of someone else's playlist: got err %v, want ErrNotFound", err)
+	}
+}
