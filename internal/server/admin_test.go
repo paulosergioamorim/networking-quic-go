@@ -38,8 +38,8 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The same session: the role is read on each request.
-	if rec := get("/admin/"); rec.Code != http.StatusOK {
-		t.Errorf("GET /admin/ as an admin: got %d, want 200", rec.Code)
+	if rec := get("/admin/stats"); rec.Code != http.StatusOK {
+		t.Errorf("GET /admin/stats as an admin: got %d, want 200", rec.Code)
 	}
 	if rec := get("/admin/no-such-page"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /admin/no-such-page as an admin: got %d, want 404", rec.Code)
