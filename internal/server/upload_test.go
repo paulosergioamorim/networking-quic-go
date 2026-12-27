@@ -11,6 +11,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -378,4 +379,59 @@ func TestRepeatedUploadAppendsNoRow(t *testing.T) {
 	if again := send(); strings.Contains(again, row) {
 		t.Errorf("a song already listed is appended again:\n%s", again)
 	}
+}
+
+func TestUploadLeavesNoTempFile(t *testing.T) {
+	complete, contentType := uploadForm(t, "song.mp3", mp3Audio())
+	notMP3, notMP3Type := uploadForm(t, "fake.mp3", []byte("just some text"))
+
+	tests := []struct {
+		name        string
+		body        []byte
+		contentType string
+		code        int
+	}{
+		{"added", complete.Bytes(), contentType, http.StatusCreated},
+		{"not an MP3", notMP3.Bytes(), notMP3Type, http.StatusUnprocessableEntity},
+		{"body cut short", complete.Bytes()[:complete.Len()/2], contentType, http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := withSession(t, server.New(newStore(t)))
+			spool := t.TempDir()
+			t.Setenv("TMPDIR", spool)
+
+			req := httptest.NewRequest(http.MethodPost, "/songs", bytes.NewReader(tt.body))
+			req.Header.Set("Content-Type", tt.contentType)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != tt.code {
+				t.Fatalf("got %d %q, want %d", rec.Code, rec.Body.String(), tt.code)
+			}
+			left, err := os.ReadDir(spool)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(left) != 0 {
+				t.Fatalf("upload left %v in the temporary directory", left)
+			}
+		})
+	}
+}
+
+// Text fields are held in memory, so they have a limit of their own, below the
+// one for the whole upload.
+func TestUploadWithOversizedFieldRejected(t *testing.T) {
+	h := withSession(t, server.New(newStore(t), server.WithMaxUpload(32<<20)))
+	body := &bytes.Buffer{}
+	form := multipart.NewWriter(body)
+	form.WriteField("title", strings.Repeat("a", 11<<20))
+	form.Close()
+	req := httptest.NewRequest(http.MethodPost, "/songs", body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	wantUploadError(t, rec, http.StatusRequestEntityTooLarge, "Formulário grande demais.")
 }

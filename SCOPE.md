@@ -65,8 +65,9 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - Deduplicação por `sha256`: reenviar uma música existente devolve a existente e
   não conta na cota.
 - Fluxo de `POST /songs`:
-  1. `http.MaxBytesReader` + `r.MultipartReader()` (streaming, sem `ParseMultipartForm`).
-  2. Spool para arquivo temporário, calculando o sha256 na mesma passada.
+  1. `http.MaxBytesReader` + `r.MultipartReader()`.
+  2. `ReadForm(0)`: o arquivo vai para um temporário em `os.TempDir()` (`TMPDIR`) e os
+     campos de texto ficam na memória, limitados a 10 MB → `413`.
   3. Validação pelo conteúdo: magic bytes (`ID3` ou frame sync), leitura dos frames
      MP3 para obter a duração (arquivo corrompido → `422`).
   4. Metadados: campos do formulário > tags ID3 (`github.com/dhowden/tag`) > nome do arquivo.

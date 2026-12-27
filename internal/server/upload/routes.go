@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 
@@ -22,7 +22,6 @@ func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
 func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxSize)
-		// Streamed part by part: ParseMultipartForm would buffer the file in memory.
 		form, err := r.MultipartReader()
 		if err != nil {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
@@ -35,6 +34,8 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 			uploaded(w, r, st, result)
 		case errors.As(err, &tooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
+		case errors.Is(err, multipart.ErrMessageTooLarge):
+			uploadError(w, http.StatusRequestEntityTooLarge, "Formulário grande demais.")
 		case errors.Is(err, store.ErrQuotaExceeded):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Sua cota de armazenamento está cheia.")
 		case errors.Is(err, errNoFile):
@@ -55,43 +56,38 @@ var errNoFile = errors.New("no file in the form")
 
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, st *store.Store, userID, quota int64, form *multipart.Reader) (uploadResult, error) {
-	var file *upload.File
+func addUpload(ctx context.Context, st *store.Store, userID, quota int64, reader *multipart.Reader) (uploadResult, error) {
+	// With no memory for files, ReadForm writes each one to a temporary file.
+	form, err := reader.ReadForm(0)
+	if err != nil {
+		return uploadResult{}, fmt.Errorf("read form: %w", err)
+	}
 	defer func() {
-		if file != nil {
-			file.Close()
+		if err := form.RemoveAll(); err != nil {
+			slog.Error("upload: remove temporary files", "err", err)
 		}
 	}()
-	fields := map[string]string{}
-	for {
-		part, err := form.NextPart()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return uploadResult{}, fmt.Errorf("read form: %w", err)
-		}
-		switch part.FormName() {
-		case "file":
-			// A file input left empty still sends its part, with no file name.
-			if file != nil || part.FileName() == "" {
-				continue
-			}
-			if file, err = upload.Receive(part.FileName(), part); err != nil {
-				return uploadResult{}, err
-			}
-		case "title", "artist":
-			value, err := io.ReadAll(part)
-			if err != nil {
-				return uploadResult{}, fmt.Errorf("read field %s: %w", part.FormName(), err)
-			}
-			fields[part.FormName()] = string(value)
-		}
-	}
-	if file == nil {
+
+	// A file input left empty sends a part with no file name, which ReadForm
+	// takes as a text field.
+	files := form.File["file"]
+	if len(files) == 0 {
 		return uploadResult{}, errNoFile
 	}
-	id, added, err := file.Add(ctx, st, userID, fields["title"], fields["artist"], store.WithinQuota(quota))
+	file, err := files[0].Open()
+	if err != nil {
+		return uploadResult{}, fmt.Errorf("open %q: %w", files[0].Filename, err)
+	}
+	defer func() { _ = file.Close() }()
+
+	value := func(name string) string {
+		if values := form.Value[name]; len(values) > 0 {
+			return values[0]
+		}
+		return ""
+	}
+	id, added, err := upload.Add(ctx, st, file, files[0].Size, files[0].Filename, userID,
+		value("title"), value("artist"), store.WithinQuota(quota))
 	if err != nil {
 		return uploadResult{}, err
 	}

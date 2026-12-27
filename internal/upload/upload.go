@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -58,38 +57,6 @@ func Inspect(f io.ReadSeeker, filename string) (store.Song, error) {
 	return song, nil
 }
 
-// File is a received MP3, spooled to disk and not yet in the catalog. It is
-// spooled so that it is inspected before anything is written, and because the
-// store needs the size up front to reserve the blob.
-type File struct {
-	tmp  *os.File
-	size int64
-	song store.Song
-}
-
-// Receive spools and inspects the MP3 read from r. The caller must Close the
-// File. Content that is not an MP3 yields mp3.ErrNotMP3.
-func Receive(filename string, r io.Reader) (_ *File, err error) {
-	tmp, err := os.CreateTemp("", "upload-*.mp3")
-	if err != nil {
-		return nil, fmt.Errorf("create spool file: %w", err)
-	}
-	f := &File{tmp: tmp}
-	defer func() {
-		if err != nil {
-			f.Close()
-		}
-	}()
-
-	if f.size, err = io.Copy(tmp, r); err != nil {
-		return nil, fmt.Errorf("spool %q: %w", filename, err)
-	}
-	if f.song, err = Inspect(tmp, filename); err != nil {
-		return nil, fmt.Errorf("inspect %q: %w", filename, err)
-	}
-	return f, nil
-}
-
 func ValidateTitle(title string) error {
 	if utf8.RuneCountInString(title) > maxTitleLen {
 		return ErrTitleTooLong
@@ -104,11 +71,16 @@ func ValidateArtist(artist string) error {
 	return nil
 }
 
-// Add stores f in the catalog. A title or artist that is not blank takes the
-// place of the one read from the file, and userID is recorded as the uploader. As with store.AddSong, audio the catalog
-// already holds is left as it is: Add returns that song's id and added false.
-func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, artist string, opts ...store.AddOption) (id int64, added bool, err error) {
-	song := f.song
+// Add inspects the MP3 of size bytes in f and stores it in the catalog. A title
+// or artist that is not blank takes the place of the one read from the file, and
+// userID is recorded as the uploader. Content that is not an MP3 yields
+// mp3.ErrNotMP3. As with store.AddSong, audio the catalog already holds is left
+// as it is: Add returns that song's id and added false.
+func Add(ctx context.Context, st *store.Store, f io.ReadSeeker, size int64, filename string, userID int64, title, artist string, opts ...store.AddOption) (id int64, added bool, err error) {
+	song, err := Inspect(f, filename)
+	if err != nil {
+		return 0, false, fmt.Errorf("inspect %q: %w", filename, err)
+	}
 	song.UploadedBy = userID
 	title = strings.TrimSpace(title)
 	if err := ValidateTitle(title); err != nil {
@@ -124,13 +96,8 @@ func (f *File) Add(ctx context.Context, st *store.Store, userID int64, title, ar
 	if artist != "" {
 		song.Artist = artist
 	}
-	if _, err := f.tmp.Seek(0, io.SeekStart); err != nil {
-		return 0, false, fmt.Errorf("rewind spool file: %w", err)
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return 0, false, fmt.Errorf("rewind %q: %w", filename, err)
 	}
-	return st.AddSong(ctx, song, f.tmp, f.size, opts...)
-}
-
-// Close removes the spool file.
-func (f *File) Close() error {
-	return errors.Join(f.tmp.Close(), os.Remove(f.tmp.Name()))
+	return st.AddSong(ctx, song, f, size, opts...)
 }
