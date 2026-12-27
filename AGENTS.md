@@ -11,7 +11,7 @@ Cada mudança é um ciclo TDD **red → green → refactor** sobre **um** compor
    esperado (asserção, não erro de compilação acidental).
 2. **Green**: o mínimo de código de produção que deixa o teste verde.
 3. **Refactor**: limpe com a suíte verde.
-4. **Verifique**: `gofmt -l .` vazio, `go vet ./...` e `go test ./...` verdes.
+4. **Verifique**: `gofmt -l .` vazio; `go vet ./...`, `go test ./...` e `vxlint ./...`.
 5. **Valide**: mostre ao usuário o que mudou e a saída dos testes, e aguarde o aval
    antes do próximo ciclo.
 
