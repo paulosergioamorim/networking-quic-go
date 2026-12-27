@@ -29,6 +29,11 @@
 				</dialog>
 			</td>
 		{{end}}
+		<td class="col-remove">
+			{{if .Removable}}
+				<button type="button" class="row-action" hx-delete="/songs/{{.ID}}" hx-confirm="Remover “{{.Title}}” do catálogo? Ela também sai de todas as playlists." hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Remover {{.Title}}" data-delete-song>Remover</button>
+			{{end}}
+		</td>
 	</tr>
 {{- end}}
 

@@ -410,7 +410,8 @@ code {
 .upload-queue .upload-retry { grid-area: 1 / 2 / span 2; }
 .retry-all { margin-bottom: 1rem; }
 
-.tracks .col-add { width: 1%; white-space: nowrap; }
+.tracks .col-add,
+.tracks .col-remove { width: 1%; white-space: nowrap; }
 
 .add-button {
 	display: grid;

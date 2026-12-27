@@ -203,9 +203,23 @@ func (s *Store) UpdateSong(ctx context.Context, id int64, title, artist *string)
 	return nil
 }
 
-// DeleteSong removes song id from the catalog and from every playlist, or
-// returns ErrNotFound.
-func (s *Store) DeleteSong(ctx context.Context, id int64) error {
+// DeleteOption restricts which songs DeleteSong removes.
+type DeleteOption func(*deleteConfig)
+
+type deleteConfig struct{ uploader *int64 }
+
+// UploadedBy removes the song only if userID uploaded it.
+func UploadedBy(userID int64) DeleteOption {
+	return func(c *deleteConfig) { c.uploader = &userID }
+}
+
+// DeleteSong removes song id from the catalog and from every playlist. It
+// returns ErrNotFound if there is no such song that the options allow removing.
+func (s *Store) DeleteSong(ctx context.Context, id int64, opts ...DeleteOption) error {
+	var cfg deleteConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
 		tx, err := c.BeginImmediate()
 		if err != nil {
@@ -213,6 +227,17 @@ func (s *Store) DeleteSong(ctx context.Context, id int64) error {
 		}
 		defer tx.End(&err)
 
+		// Checked inside the transaction: SQLite may give the id of a removed
+		// song to the next one, which can be someone else's.
+		var uploader int64
+		found, err := queryRow(c, `SELECT COALESCE(uploaded_by, 0) FROM songs WHERE id = ?`,
+			func(row *sqlite3.Stmt) { uploader = row.ColumnInt64(0) }, id)
+		if err != nil {
+			return err
+		}
+		if !found || cfg.uploader != nil && uploader != *cfg.uploader {
+			return ErrNotFound
+		}
 		// A cascade would leave holes in the positions, so tracks are removed one
 		// at a time. Each removal shifts the rest, hence the fresh lookup.
 		for {
@@ -230,13 +255,7 @@ func (s *Store) DeleteSong(ctx context.Context, id int64) error {
 				return err
 			}
 		}
-		if err := exec(c, `DELETE FROM songs WHERE id = ?`, id); err != nil {
-			return err
-		}
-		if c.Changes() == 0 {
-			return ErrNotFound
-		}
-		return nil
+		return exec(c, `DELETE FROM songs WHERE id = ?`, id)
 	})
 	if err != nil {
 		return fmt.Errorf("delete song %d: %w", id, err)

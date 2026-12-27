@@ -64,6 +64,9 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - Qualquer usuário logado envia músicas; o catálogo é global.
 - Deduplicação por `sha256`: reenviar uma música existente devolve a existente e
   não conta na cota.
+- Quem enviou uma música pode removê-la (`DELETE /songs/{id}`): ela sai do catálogo e
+  de todas as playlists e libera a cota. Para os demais, `404`; músicas importadas
+  pela linha de comando não têm dono.
 - Fluxo de `POST /songs`:
   1. `http.MaxBytesReader` + `r.MultipartReader()`.
   2. `ReadForm(0)`: o arquivo vai para um temporário em `os.TempDir()` (`TMPDIR`) e os

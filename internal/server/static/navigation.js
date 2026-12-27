@@ -55,3 +55,21 @@ document.addEventListener("htmx:afterSettle", (event) => {
 
 // So does going back or forward.
 document.addEventListener("htmx:historyRestore", focusHeading);
+
+// The removed row takes its button along, so the focus goes to the one that took
+// its place, or to the one before, or to the heading when none is left.
+document.addEventListener("htmx:beforeRequest", (event) => {
+	const button = event.detail.elt;
+	if (button.matches("[data-delete-song]")) {
+		const position = [...document.querySelectorAll("[data-delete-song]")].indexOf(button);
+		document.addEventListener("htmx:afterSettle", () => {
+			const buttons = document.querySelectorAll("[data-delete-song]");
+			const next = buttons[Math.min(position, buttons.length - 1)];
+			if (next) {
+				next.focus();
+			} else {
+				focusHeading();
+			}
+		}, { once: true });
+	}
+});

@@ -13,6 +13,7 @@ type Page struct {
 	Songs     []store.Song
 	Playlists []store.Playlist // of the user, to add songs to
 	Nav       shared.Sidebar   // Nav.Admin may also edit titles and artists
+	UserID    int64            // may remove the songs they uploaded
 }
 
 // Row is what the song-row template shows.
@@ -21,13 +22,14 @@ type Row struct {
 	store.Song
 	Playlists []store.Playlist
 	Admin     bool
+	Removable bool
 }
 
 // Rows are the rows of the track list, in the order of Songs.
 func (p Page) Rows() []Row {
 	rows := make([]Row, len(p.Songs))
 	for i, song := range p.Songs {
-		rows[i] = Row{Number: i + 1, Song: song, Playlists: p.Playlists, Admin: p.Nav.Admin}
+		rows[i] = Row{Number: i + 1, Song: song, Playlists: p.Playlists, Admin: p.Nav.Admin, Removable: song.UploadedBy == p.UserID}
 	}
 	return rows
 }
@@ -46,5 +48,5 @@ func Load(r *http.Request, st *store.Store) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{Songs: songs, Playlists: playlists, Nav: nav}, nil
+	return Page{Songs: songs, Playlists: playlists, Nav: nav, UserID: shared.UserID(r)}, nil
 }

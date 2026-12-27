@@ -343,3 +343,39 @@ func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
 		t.Errorf("DeleteSong twice: got err %v, want ErrNotFound", err)
 	}
 }
+
+func TestDeleteSongOnlyByItsUploader(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := st.CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name       string
+		uploadedBy int64
+		audio      string
+		deleted    bool
+	}{
+		{"own song", ana, "a", true},
+		{"song of another user", bia, "b", false},
+		{"imported song", 0, "c", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id, _, err := st.AddSong(ctx, store.Song{Title: tt.name, Mime: "audio/mpeg", UploadedBy: tt.uploadedBy}, strings.NewReader(tt.audio), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = st.DeleteSong(ctx, id, store.UploadedBy(ana))
+			if tt.deleted != (err == nil) || !tt.deleted && !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("DeleteSong: got err %v, want deleted %t", err, tt.deleted)
+			}
+			if _, err := st.Song(ctx, id); errors.Is(err, store.ErrNotFound) != tt.deleted {
+				t.Fatalf("Song afterwards: got err %v, want deleted %t", err, tt.deleted)
+			}
+		})
+	}
+}
