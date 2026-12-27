@@ -27,6 +27,8 @@ Comece cada fase por uma **tracer bullet**: o caminho mais fino de ponta a ponta
 - SQLite real em `t.TempDir()`, nunca mock do banco.
 - Handlers com `httptest`; o caminho HTTP/3 com um teste de integração sobre loopback.
 - Tabelas de casos quando os casos diferem só nos dados.
+- Cada arquivo de teste é `X_test.go`, par de um `X.go`; e2e e fixtures (`servertest`)
+  ficam de fora.
 
 ## Código
 
