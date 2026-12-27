@@ -8,6 +8,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -74,7 +75,7 @@ func RequireSession(st *store.Store, h http.Handler) http.Handler {
 			shared.ServerError(w, "session", err)
 			return
 		}
-		if t := shared.RequestConn(r); t != nil {
+		if t := tracking.RequestConn(r); t != nil {
 			t.UserID.Store(userID)
 		}
 		h.ServeHTTP(w, r.WithContext(shared.WithUserID(r.Context(), userID)))

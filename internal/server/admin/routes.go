@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -36,7 +37,7 @@ func adminStats(st *store.Store) http.HandlerFunc {
 			return name, err
 		}
 		var rows []connRow
-		for _, t := range shared.ActiveConns(r) {
+		for _, t := range tracking.ActiveConns(r) {
 			row := connRow{Addr: t.Conn.RemoteAddr().String(), Stats: t.Conn.ConnectionStats()}
 			var err error
 			if row.User, err = username(t.UserID.Load()); err != nil {

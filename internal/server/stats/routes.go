@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -16,7 +17,7 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 			return
 		}
 		page := statsPage{Nav: nav}
-		if t := shared.RequestConn(r); t != nil {
+		if t := tracking.RequestConn(r); t != nil {
 			stats := t.Conn.ConnectionStats()
 			page.Conn = &stats
 		}

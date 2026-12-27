@@ -12,7 +12,7 @@ import (
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/quic-go/qlog"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 )
 
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
@@ -23,7 +23,7 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	conns := &shared.Registry{}
+	conns := &tracking.Registry{}
 	h = conns.Provide(logAccess(h))
 	h3 := &http3.Server{
 		Handler:     h,

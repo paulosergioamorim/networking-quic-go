@@ -1,4 +1,5 @@
-package shared
+// Package tracking keeps the QUIC connections a server holds.
+package tracking
 
 import (
 	"context"

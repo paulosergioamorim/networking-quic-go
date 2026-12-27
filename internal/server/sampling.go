@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -26,7 +26,7 @@ func WithSampling(st *store.Store, interval, retention time.Duration) ServeOptio
 }
 
 // sample records the connections of conns every cfg.interval until ctx is done.
-func sample(ctx context.Context, conns *shared.Registry, cfg serveConfig) {
+func sample(ctx context.Context, conns *tracking.Registry, cfg serveConfig) {
 	st := cfg.samples
 	ticker := time.NewTicker(cfg.interval)
 	defer ticker.Stop()
