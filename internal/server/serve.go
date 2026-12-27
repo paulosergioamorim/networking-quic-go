@@ -21,6 +21,9 @@ type serveConfig struct {
 	samples   *store.Store
 	interval  time.Duration
 	retention time.Duration
+
+	headerTimeout time.Duration
+	idleTimeout   time.Duration
 }
 
 // ServeOption changes a default of Serve.
@@ -33,11 +36,17 @@ func WithSampling(st *store.Store, interval, retention time.Duration) ServeOptio
 	return func(c *serveConfig) { c.samples, c.interval, c.retention = st, interval, retention }
 }
 
+// WithTCPTimeouts sets how long a TCP client may take to send the headers of a
+// request, and how long its connection may stay without one.
+func WithTCPTimeouts(header, idle time.Duration) ServeOption {
+	return func(c *serveConfig) { c.headerTimeout, c.idleTimeout = header, idle }
+}
+
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
 // ctx is done or either transport fails. Each request is logged. With QLOGDIR
 // set, each QUIC connection is traced to a qlog file there.
 func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *tls.Config, h http.Handler, opts ...ServeOption) error {
-	var cfg serveConfig
+	cfg := serveConfig{headerTimeout: 10 * time.Second, idleTimeout: 2 * time.Minute}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -50,7 +59,13 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 		// Writes one qlog file per connection when QLOGDIR is set; a no-op otherwise.
 		QUICConfig: &quic.Config{Tracer: qlog.DefaultConnectionTracer},
 	}
-	h12 := &http.Server{Handler: advertiseHTTP3(h, udp), TLSConfig: tlsConf.Clone()}
+	// No ReadTimeout or WriteTimeout: they would cut off slow uploads and audio.
+	h12 := &http.Server{
+		Handler:           advertiseHTTP3(h, udp),
+		TLSConfig:         tlsConf.Clone(),
+		ReadHeaderTimeout: cfg.headerTimeout,
+		IdleTimeout:       cfg.idleTimeout,
+	}
 
 	if cfg.interval > 0 {
 		// The caller closes the store after Serve returns, so wait for the sampler.

@@ -207,3 +207,35 @@ func TestServeReportsBothTransportsWhenOneFails(t *testing.T) {
 		t.Errorf("Serve with a closed TCP listener: got %v, want the TCP failure and the HTTP/3 shutdown", err)
 	}
 }
+
+// Without these, a client that sends its headers slowly, or nothing at all,
+// holds a connection for as long as it likes. QUIC has an idle timeout of its own.
+func TestServeDropsStalledTCPConnections(t *testing.T) {
+	tcpAddr, _, pool := servertest.ServeTLS(t, http.NotFoundHandler(), &tls.Config{},
+		server.WithTCPTimeouts(200*time.Millisecond, 200*time.Millisecond))
+
+	for _, tt := range []struct{ name, sent string }{
+		{"nothing sent", ""},
+		{"headers cut short", "GET / HTTP/1.1\r\nHost: x\r\n"},
+		{"idle after a request", "GET / HTTP/1.1\r\nHost: x\r\n\r\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			conn, err := tls.Dial("tcp", tcpAddr, &tls.Config{RootCAs: pool, NextProtos: []string{"http/1.1"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			if _, err := io.WriteString(conn, tt.sent); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := conn.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			// Reads to the end, which comes only if the server closes.
+			if _, err := io.ReadAll(conn); err != nil {
+				t.Fatalf("connection still open: %v", err)
+			}
+		})
+	}
+}
