@@ -1,4 +1,4 @@
-package server_test
+package playlists_test
 
 import (
 	"context"
@@ -6,17 +6,52 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+func TestPlaylistTracksArePagedBy50(t *testing.T) {
+	st := servertest.NewStore(t)
+	h := servertest.WithSession(t, server.New(st))
+	ids := servertest.AddNumberedSongs(t, st, 51)
+	ctx := context.Background()
+	tester, _, err := st.PasswordHash(ctx, "tester")
+	if err != nil {
+		t.Fatal(err)
+	}
+	playlist, err := st.CreatePlaylist(ctx, tester, "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 51; i++ {
+		if err := st.AddToPlaylist(ctx, tester, playlist, ids[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := fmt.Sprintf("/playlists/%d", playlist)
+
+	got := servertest.Walk(t, h, path)
+	if want := [][]string{servertest.SongTitles(1, 50), servertest.SongTitles(51, 51)}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("got pages %v, want %v", got, want)
+	}
+
+	// Moving the last loaded track down takes it to the next page, which then
+	// has to come with the answer.
+	body := servertest.Send(t, h, http.MethodPost, path+"/tracks/49/move", url.Values{"to": {"50"}, "shown": {"50"}})
+	if n := len(servertest.ListedTitle.FindAllString(body, -1)); n != 51 {
+		t.Fatalf("after moving down: got %d tracks, want 51", n)
+	}
+}
+
 func TestCreateAndListOwnPlaylists(t *testing.T) {
-	h := newCheapSite(t)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	h := servertest.NewCheapSite(t)
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 
 	send := func(cookies []*http.Cookie, method, path string, form url.Values) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
@@ -43,9 +78,9 @@ func TestCreateAndListOwnPlaylists(t *testing.T) {
 }
 
 func TestCreatePlaylistWithoutName(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	session := register(h, "ana", "correct horse battery").Result().Cookies()
+	session := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 
 	for _, name := range []string{"", "   "} {
 		req := httptest.NewRequest(http.MethodPost, "/playlists", strings.NewReader(url.Values{"name": {name}}.Encode()))
@@ -71,10 +106,10 @@ func TestCreatePlaylistWithoutName(t *testing.T) {
 }
 
 func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -123,10 +158,10 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 }
 
 func TestAddSongToPlaylistFromCatalog(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -191,10 +226,10 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 }
 
 func TestRemoveTrackFromPlaylistPage(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -249,10 +284,10 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 }
 
 func TestMoveTrackOfPlaylist(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -328,10 +363,10 @@ func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 }
 
 func TestRenamePlaylist(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -383,10 +418,10 @@ func TestRenamePlaylist(t *testing.T) {
 }
 
 func TestDeletePlaylist(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
+	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
+	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
 	anaID, _, err := st.PasswordHash(ctx, "ana")
 	if err != nil {
@@ -427,65 +462,5 @@ func TestDeletePlaylist(t *testing.T) {
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || strings.Contains(body, "Rock") || !strings.Contains(body, "Samba") {
 		t.Errorf("DELETE %s: got %d %q, want 200 with the list of what is left", path, rec.Code, body)
-	}
-}
-
-func TestPlayPlaylistFromATrack(t *testing.T) {
-	st := newStore(t)
-	h := server.New(st)
-	ana := register(h, "ana", "correct horse battery").Result().Cookies()
-	bia := register(h, "bia", "correct horse battery").Result().Cookies()
-	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
-	if err != nil {
-		t.Fatal(err)
-	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var songs []int64
-	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		songs = append(songs, song)
-	}
-	// Playlist order differs from catalog order: c, a, b.
-	for _, i := range []int{2, 0, 1} {
-		if err := st.AddToPlaylist(ctx, anaID, playlist, songs[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	get := func(cookies []*http.Cookie, path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
-		for _, c := range cookies {
-			req.AddCookie(c)
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec
-	}
-	player := fmt.Sprintf("/player?playlist=%d&position=", playlist)
-
-	second := get(ana, player+"1")
-	body := second.Body.String()
-	if second.Code != http.StatusOK ||
-		!strings.Contains(body, fmt.Sprintf(`src="/songs/%d/audio"`, songs[0])) {
-		t.Errorf("GET %s1: got %d %q, want song %d", player, second.Code, body, songs[0])
-	}
-
-	for name, rec := range map[string]*httptest.ResponseRecorder{
-		"another user":             get(bia, player+"0"),
-		"past the end":             get(ana, player+"3"),
-		"negative position":        get(ana, player+"-1"),
-		"position not a number":    get(ana, player+"abc"),
-		"playlist id not a number": get(ana, "/player?playlist=abc&position=0"),
-	} {
-		if rec.Code != http.StatusNotFound {
-			t.Errorf("%s: got %d, want 404", name, rec.Code)
-		}
 	}
 }

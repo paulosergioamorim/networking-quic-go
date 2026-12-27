@@ -1,4 +1,4 @@
-package server_test
+package tracking_test
 
 import (
 	"context"
@@ -10,18 +10,19 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestSamplingRecordsLoggedInConnections(t *testing.T) {
-	st := newStore(t)
-	_, udpAddr, pool := serveTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
+	st := servertest.NewStore(t)
+	_, udpAddr, pool := servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
 	base := "https://" + udpAddr
 	// A connection nobody logs in on, which has no one to attribute samples to.
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
-	get(t, &http.Client{Transport: transport, Timeout: 5 * time.Second}, base+"/login")
-	h3User(t, base, pool, "ana")
+	servertest.Get(t, &http.Client{Transport: transport, Timeout: 5 * time.Second}, base+"/login")
+	servertest.H3User(t, base, pool, "ana")
 	userID, _, err := st.PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +52,7 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 }
 
 func TestSamplingDiscardsOldSamples(t *testing.T) {
-	st := newStore(t)
+	st := servertest.NewStore(t)
 	ctx := context.Background()
 	userID, err := st.CreateUser(ctx, "ana", "hash")
 	if err != nil {
@@ -64,7 +65,7 @@ func TestSamplingDiscardsOldSamples(t *testing.T) {
 		}
 	}
 
-	serveTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
+	servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {

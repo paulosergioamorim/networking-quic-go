@@ -1,4 +1,4 @@
-package server_test
+package stats_test
 
 import (
 	"crypto/tls"
@@ -13,12 +13,13 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 )
 
 const fallbackWarning = "Conexão por TCP"
 
 func TestStatsWarnsOfTCPFallback(t *testing.T) {
-	h := withSession(t, server.New(newStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
 
 	for _, proto := range []string{"HTTP/1.1", "HTTP/2.0"} {
 		req := httptest.NewRequest(http.MethodGet, "/stats", nil)
@@ -34,7 +35,7 @@ func TestStatsWarnsOfTCPFallback(t *testing.T) {
 }
 
 func TestStatsShowsRTTOverHTTP3(t *testing.T) {
-	_, udpAddr, pool := serve(t, withSession(t, server.New(newStore(t))))
+	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(servertest.NewStore(t))))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
@@ -50,7 +51,7 @@ func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	text := visibleText(string(body))
+	text := servertest.VisibleText(string(body))
 	for _, m := range []struct{ label, value string }{
 		{"RTT mínimo", `\d+\.\d{2} ms`},
 		{"Último RTT", `\d+\.\d{2} ms`},
@@ -75,12 +76,4 @@ func TestStatsShowsRTTOverHTTP3(t *testing.T) {
 	if strings.Contains(string(body), fallbackWarning) {
 		t.Errorf("GET /stats over HTTP/3 warns of a TCP fallback:\n%s", body)
 	}
-}
-
-var htmlTag = regexp.MustCompile(`<[^>]*>`)
-
-// visibleText drops the markup of page, so that tests depend on what it says and
-// not on how it is built.
-func visibleText(page string) string {
-	return strings.Join(strings.Fields(htmlTag.ReplaceAllString(page, " ")), " ")
 }

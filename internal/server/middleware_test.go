@@ -3,14 +3,19 @@ package server_test
 import (
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/quic-go/quic-go/http3"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 )
 
 // logLines receives each record slog writes, which it does in a single Write.
@@ -35,7 +40,7 @@ func TestServeLogsEachRequest(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ok", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "fine") })
 	mux.HandleFunc("POST /made", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusCreated) })
-	tcpAddr, udpAddr, pool := serve(t, mux)
+	tcpAddr, udpAddr, pool := servertest.Serve(t, mux)
 
 	h3 := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { h3.Close() })
@@ -87,5 +92,28 @@ func TestServeLogsEachRequest(t *testing.T) {
 			got.Status != want.status || got.Remote == "" || got.Duration == nil {
 			t.Errorf("%s %s: logged %+v, want %+v", want.method, want.target, got, want)
 		}
+	}
+}
+
+func TestTCPAdvertisesHTTP3(t *testing.T) {
+	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+
+	tcpAddr, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(st)))
+
+	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}
+	t.Cleanup(transport.CloseIdleConnections)
+	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+
+	resp, err := client.Get(fmt.Sprintf("https://%s/songs/%d/audio", tcpAddr, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	_, udpPort, _ := net.SplitHostPort(udpAddr)
+	wantAltSvc := fmt.Sprintf(`h3=":%s"; ma=2592000`, udpPort)
+	if resp.StatusCode != http.StatusOK || resp.Proto != "HTTP/2.0" || resp.Header.Get("Alt-Svc") != wantAltSvc {
+		t.Fatalf("got %d %s Alt-Svc %q, want 200 HTTP/2.0 Alt-Svc %q",
+			resp.StatusCode, resp.Proto, resp.Header.Get("Alt-Svc"), wantAltSvc)
 	}
 }

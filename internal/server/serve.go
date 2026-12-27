@@ -7,13 +7,31 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/quic-go/qlog"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
+
+type serveConfig struct {
+	samples   *store.Store
+	interval  time.Duration
+	retention time.Duration
+}
+
+// ServeOption changes a default of Serve.
+type ServeOption func(*serveConfig)
+
+// WithSampling records in st, every interval, what each QUIC connection with a
+// logged in user measures, and discards samples older than retention. An interval
+// of zero or less leaves sampling off; a retention of zero or less keeps all.
+func WithSampling(st *store.Store, interval, retention time.Duration) ServeOption {
+	return func(c *serveConfig) { c.samples, c.interval, c.retention = st, interval, retention }
+}
 
 // Serve serves h over HTTP/3 on udp and over HTTP/1.1 and HTTP/2 on tcp, until
 // ctx is done or either transport fails. Each request is logged. With QLOGDIR
@@ -40,7 +58,7 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			sample(sampling, conns, cfg)
+			conns.Sample(sampling, cfg.samples, cfg.interval, cfg.retention)
 		}()
 		defer func() {
 			stop()

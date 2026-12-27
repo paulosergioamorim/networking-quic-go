@@ -1,4 +1,4 @@
-package server_test
+package session_test
 
 import (
 	"fmt"
@@ -8,18 +8,38 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 )
 
-const tooMany = "Muitas tentativas. Aguarde um minuto."
-
-// newCheapSite hashes at a trivial cost: these tests make many attempts.
-func newCheapSite(t *testing.T) http.Handler {
-	t.Helper()
-	cheap := auth.Params{MemoryKiB: 64, Time: 1, Threads: 1}
-	return server.New(newStore(t), server.WithHashParams(cheap))
+// htmx's requests are XHRs, which follow a 303 by themselves and would put the
+// login page inside the current one.
+func TestExpiredSessionSendsHTMXToLogin(t *testing.T) {
+	h := servertest.NewSite(t)
+	for _, tt := range []struct {
+		name     string
+		htmx     bool
+		code     int
+		redirect string // HX-Redirect
+		location string
+	}{
+		{"htmx", true, http.StatusUnauthorized, "/login", ""},
+		{"browser", false, http.StatusSeeOther, "", "/login"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/playlists", nil)
+		req.AddCookie(&http.Cookie{Name: "session", Value: "expired"})
+		if tt.htmx {
+			req.Header.Set("HX-Request", "true")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tt.code || rec.Header().Get("HX-Redirect") != tt.redirect || rec.Header().Get("Location") != tt.location {
+			t.Errorf("%s: got %d HX-Redirect %q Location %q, want %d %q %q", tt.name, rec.Code,
+				rec.Header().Get("HX-Redirect"), rec.Header().Get("Location"), tt.code, tt.redirect, tt.location)
+		}
+	}
 }
+
+const tooMany = "Muitas tentativas. Aguarde um minuto."
 
 // postFrom posts credentials to path as a client at addr ("ip:port").
 func postFrom(h http.Handler, addr, path, username string) *httptest.ResponseRecorder {
@@ -33,7 +53,7 @@ func postFrom(h http.Handler, addr, path, username string) *httptest.ResponseRec
 }
 
 func TestRateLimitPerIP(t *testing.T) {
-	h := newCheapSite(t)
+	h := servertest.NewCheapSite(t)
 
 	for i := range 10 {
 		// A new connection each time: the port must not be part of the key.
@@ -51,7 +71,7 @@ func TestRateLimitPerIP(t *testing.T) {
 }
 
 func TestRateLimitPerUsername(t *testing.T) {
-	h := newCheapSite(t)
+	h := servertest.NewCheapSite(t)
 
 	// Each attempt from its own IP, so only the username can be the limit.
 	for i := range 5 {

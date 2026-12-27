@@ -1,4 +1,4 @@
-package server_test
+package uploads_test
 
 import (
 	"bytes"
@@ -20,11 +20,12 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
-	_, udpAddr, pool := serve(t, server.New(newStore(t)))
+	_, udpAddr, pool := servertest.Serve(t, server.New(servertest.NewStore(t)))
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -39,8 +40,8 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	audio := mp3Audio()
-	body, contentType := uploadForm(t, "Night Drive.mp3", audio)
+	audio := servertest.MP3Audio()
+	body, contentType := servertest.UploadForm(t, "Night Drive.mp3", audio)
 	resp, err = client.Post(base+"/songs", contentType, body)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 		t.Fatalf("POST /songs: got %d %s, want 201 HTTP/3.0", resp.StatusCode, resp.Proto)
 	}
 
-	status, catalog := get(t, client, base+"/")
+	status, catalog := servertest.Get(t, client, base+"/")
 	id := regexp.MustCompile(`/player\?song=(\d+)`).FindStringSubmatch(catalog)
 	if status != http.StatusOK || id == nil {
 		t.Fatalf("GET /: got %d without a play button for Night Drive:\n%s", status, catalog)
@@ -70,8 +71,8 @@ func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
 }
 
 func TestUploadOfNonMP3Rejected(t *testing.T) {
-	st := newStore(t)
-	h := withSession(t, server.New(st))
+	st := servertest.NewStore(t)
+	h := servertest.WithSession(t, server.New(st))
 
 	tests := []struct {
 		name    string
@@ -83,7 +84,7 @@ func TestUploadOfNonMP3Rejected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			body, contentType := uploadForm(t, "fake.mp3", tt.content)
+			body, contentType := servertest.UploadForm(t, "fake.mp3", tt.content)
 			req := httptest.NewRequest(http.MethodPost, "/songs", body)
 			req.Header.Set("Content-Type", contentType)
 			rec := httptest.NewRecorder()
@@ -101,42 +102,20 @@ func TestUploadOfNonMP3Rejected(t *testing.T) {
 	}
 }
 
-// uploadForm is the multipart body of an upload of content as filename.
-func uploadForm(t *testing.T, filename string, content []byte) (body *bytes.Buffer, contentType string) {
-	t.Helper()
-	body = &bytes.Buffer{}
-	form := multipart.NewWriter(body)
-	part, err := form.CreateFormFile("file", filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	part.Write(content)
-	if err := form.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return body, form.FormDataContentType()
-}
-
-// mp3Audio is four silent MPEG-1 Layer III frames, 128 kbit/s at 44.1 kHz.
-func mp3Audio() []byte {
-	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
-	return bytes.Repeat(frame, 4)
-}
-
 func TestUploadOverSizeLimitRejected(t *testing.T) {
 	tests := []struct {
 		name  string
 		opts  []server.Option
 		audio []byte
 	}{
-		{"configured limit", []server.Option{server.WithMaxUpload(1000)}, mp3Audio()},
-		{"default of 20 MiB", nil, bytes.Repeat(mp3Audio(), 20<<20/len(mp3Audio())+1)},
+		{"configured limit", []server.Option{server.WithMaxUpload(1000)}, servertest.MP3Audio()},
+		{"default of 20 MiB", nil, bytes.Repeat(servertest.MP3Audio(), 20<<20/len(servertest.MP3Audio())+1)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			st := newStore(t)
-			h := withSession(t, server.New(st, tt.opts...))
-			body, contentType := uploadForm(t, "big.mp3", tt.audio)
+			st := servertest.NewStore(t)
+			h := servertest.WithSession(t, server.New(st, tt.opts...))
+			body, contentType := servertest.UploadForm(t, "big.mp3", tt.audio)
 			req := httptest.NewRequest(http.MethodPost, "/songs", body)
 			req.Header.Set("Content-Type", contentType)
 			rec := httptest.NewRecorder()
@@ -155,8 +134,8 @@ func TestUploadOverSizeLimitRejected(t *testing.T) {
 }
 
 func TestUploadWithoutFile(t *testing.T) {
-	st := newStore(t)
-	h := withSession(t, server.New(st))
+	st := servertest.NewStore(t)
+	h := servertest.WithSession(t, server.New(st))
 	multipartOf := func(write func(*multipart.Writer)) (*bytes.Buffer, string) {
 		body := &bytes.Buffer{}
 		form := multipart.NewWriter(body)
@@ -197,7 +176,7 @@ func wantUploadError(t *testing.T, rec *httptest.ResponseRecorder, code int, msg
 }
 
 func TestUploadTitleAndArtist(t *testing.T) {
-	tagged := append(id3Tag(map[string]string{"TIT2": "Tag Title", "TPE1": "Tag Artist"}), mp3Audio()...)
+	tagged := append(id3Tag(map[string]string{"TIT2": "Tag Title", "TPE1": "Tag Artist"}), servertest.MP3Audio()...)
 
 	tests := []struct {
 		name          string
@@ -205,7 +184,7 @@ func TestUploadTitleAndArtist(t *testing.T) {
 		before, after map[string]string // form fields around the file
 		title, artist string
 	}{
-		{"from the file name", mp3Audio(), nil, nil, "Night Drive", ""},
+		{"from the file name", servertest.MP3Audio(), nil, nil, "Night Drive", ""},
 		{"from the tags", tagged, nil, nil, "Tag Title", "Tag Artist"},
 		{"fields override the tags", tagged,
 			map[string]string{"title": "Typed Title", "artist": "Typed Artist"}, nil, "Typed Title", "Typed Artist"},
@@ -216,8 +195,8 @@ func TestUploadTitleAndArtist(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			st := newStore(t)
-			h := withSession(t, server.New(st))
+			st := servertest.NewStore(t)
+			h := servertest.WithSession(t, server.New(st))
 
 			body := &bytes.Buffer{}
 			form := multipart.NewWriter(body)
@@ -265,8 +244,8 @@ func id3Tag(frames map[string]string) []byte {
 }
 
 func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
-	st := newStore(t)
-	h := withSession(t, server.New(st))
+	st := servertest.NewStore(t)
+	h := servertest.WithSession(t, server.New(st))
 	send := func(title string) *httptest.ResponseRecorder {
 		body := &bytes.Buffer{}
 		form := multipart.NewWriter(body)
@@ -275,7 +254,7 @@ func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		part.Write(mp3Audio())
+		part.Write(servertest.MP3Audio())
 		form.Close()
 		req := httptest.NewRequest(http.MethodPost, "/songs", body)
 		req.Header.Set("Content-Type", form.FormDataContentType())
@@ -309,9 +288,9 @@ func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
 }
 
 func TestUploadRecordsWhoSentTheSong(t *testing.T) {
-	st := newStore(t)
-	h := withSession(t, server.New(st))
-	body, contentType := uploadForm(t, "song.mp3", mp3Audio())
+	st := servertest.NewStore(t)
+	h := servertest.WithSession(t, server.New(st))
+	body, contentType := servertest.UploadForm(t, "song.mp3", servertest.MP3Audio())
 	req := httptest.NewRequest(http.MethodPost, "/songs", body)
 	req.Header.Set("Content-Type", contentType)
 	h.ServeHTTP(httptest.NewRecorder(), req)
@@ -331,16 +310,16 @@ func TestUploadRecordsWhoSentTheSong(t *testing.T) {
 }
 
 func TestUploadOverQuotaRejected(t *testing.T) {
-	st := newStore(t)
-	size := int64(len(mp3Audio()))
-	h := withSession(t, server.New(st, server.WithQuota(2*size)))
+	st := servertest.NewStore(t)
+	size := int64(len(servertest.MP3Audio()))
+	h := servertest.WithSession(t, server.New(st, server.WithQuota(2*size)))
 
 	// The last byte is frame payload, so changing it makes another song of the
 	// same size.
 	for i, wantCode := range []int{http.StatusCreated, http.StatusCreated, http.StatusRequestEntityTooLarge} {
-		audio := mp3Audio()
+		audio := servertest.MP3Audio()
 		audio[len(audio)-1] = byte(i)
-		body, contentType := uploadForm(t, "song.mp3", audio)
+		body, contentType := servertest.UploadForm(t, "song.mp3", audio)
 		req := httptest.NewRequest(http.MethodPost, "/songs", body)
 		req.Header.Set("Content-Type", contentType)
 		rec := httptest.NewRecorder()
@@ -363,9 +342,9 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 }
 
 func TestOnlyAnAddedSongReloadsTheCatalog(t *testing.T) {
-	h := withSession(t, server.New(newStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
 	send := func() string {
-		body, contentType := uploadForm(t, "Night Drive.mp3", mp3Audio())
+		body, contentType := servertest.UploadForm(t, "Night Drive.mp3", servertest.MP3Audio())
 		req := httptest.NewRequest(http.MethodPost, "/songs", body)
 		req.Header.Set("Content-Type", contentType)
 		rec := httptest.NewRecorder()
@@ -384,8 +363,8 @@ func TestOnlyAnAddedSongReloadsTheCatalog(t *testing.T) {
 }
 
 func TestUploadLeavesNoTempFile(t *testing.T) {
-	complete, contentType := uploadForm(t, "song.mp3", mp3Audio())
-	notMP3, notMP3Type := uploadForm(t, "fake.mp3", []byte("just some text"))
+	complete, contentType := servertest.UploadForm(t, "song.mp3", servertest.MP3Audio())
+	notMP3, notMP3Type := servertest.UploadForm(t, "fake.mp3", []byte("just some text"))
 
 	tests := []struct {
 		name        string
@@ -399,7 +378,7 @@ func TestUploadLeavesNoTempFile(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := withSession(t, server.New(newStore(t)))
+			h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
 			spool := t.TempDir()
 			t.Setenv("TMPDIR", spool)
 
@@ -425,7 +404,7 @@ func TestUploadLeavesNoTempFile(t *testing.T) {
 // Text fields are held in memory, so they have a limit of their own, below the
 // one for the whole upload.
 func TestUploadWithOversizedFieldRejected(t *testing.T) {
-	h := withSession(t, server.New(newStore(t), server.WithMaxUpload(32<<20)))
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t), server.WithMaxUpload(32<<20)))
 	body := &bytes.Buffer{}
 	form := multipart.NewWriter(body)
 	form.WriteField("title", strings.Repeat("a", 11<<20))
@@ -441,7 +420,7 @@ func TestUploadWithOversizedFieldRejected(t *testing.T) {
 // Each file picked is sent by upload.js in its own POST /songs, so that the size
 // limit, the quota and the errors stay per file.
 func TestCatalogUploadsFilesAndFolders(t *testing.T) {
-	h := withSession(t, server.New(newStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
 	page := func(path string) (int, string) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -466,7 +445,7 @@ func TestCatalogUploadsFilesAndFolders(t *testing.T) {
 // The queue itself lives in the browser, kept by upload.js: the page only gives
 // it a place.
 func TestUploadQueuePage(t *testing.T) {
-	h := withSession(t, server.New(newStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/uploads", nil))
 
