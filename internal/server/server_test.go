@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -367,6 +368,29 @@ func storeWithSong(t *testing.T, audio []byte) (*store.Store, int64) {
 		t.Fatal(err)
 	}
 	return st, id
+}
+
+// A transport that fails takes the other one down, and both outcomes are reported.
+func TestServeReportsBothTransportsWhenOneFails(t *testing.T) {
+	cert, _ := selfSignedCert(t)
+	conf := &tls.Config{Certificates: []tls.Certificate{cert}}
+	tcp, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tcp.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err = server.Serve(ctx, tcp, udp, conf, http.NotFoundHandler())
+
+	if !errors.Is(err, net.ErrClosed) || !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("Serve with a closed TCP listener: got %v, want the TCP failure and the HTTP/3 shutdown", err)
+	}
 }
 
 // serve runs server.Serve for h on loopback TCP and UDP ports and returns

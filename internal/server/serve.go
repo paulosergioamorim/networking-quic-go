@@ -53,20 +53,22 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 	go func() { errc <- fmt.Errorf("serve tcp: %w", h12.ServeTLS(tcp, "", "")) }()
 
 	pending := 2
-	var err error
+	errs := make([]error, 0, 2)
 	select {
 	case <-ctx.Done():
-	case err = <-errc:
+	case err := <-errc:
+		errs = append(errs, err)
 		pending--
 	}
 	h12.Close()
 	h3.Close()
 	for ; pending > 0; pending-- {
-		<-errc
+		err := <-errc
+		errs = append(errs, err)
 	}
 	udp.Close()
-	if errors.Is(err, http.ErrServerClosed) {
+	if errors.Is(errs[0], http.ErrServerClosed) && errors.Is(errs[1], http.ErrServerClosed) {
 		return nil
 	}
-	return err
+	return errors.Join(errs...)
 }
