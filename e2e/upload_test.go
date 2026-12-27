@@ -5,6 +5,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
@@ -139,6 +140,45 @@ func TestUploadErrorsAreShown(t *testing.T) {
 			shown, _ := row.TextContent()
 			t.Fatalf("%s: row shows %q, want %q: %v", tt.name, shown, tt.message, err)
 		}
+	}
+}
+
+// The form is cleared on sending, so what made the server refuse a file has to be
+// correctable where the refusal shows.
+func TestFailedUploadCanBeCorrected(t *testing.T) {
+	st, page, _, _ := signedIn(t)
+	must(t, goTo(page, "/"))
+	openUpload(t, page)
+	form := page.Locator("form.upload")
+	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
+	long := strings.Repeat("a", 201)
+	must(t, form.Locator(`[name=title]`).Fill(long))
+	must(t, form.Locator(`[name=files]`).SetInputFiles([]playwright.InputFile{
+		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: bytes.Repeat(frame, 40)},
+	}))
+	must(t, form.Locator("button").Click())
+	must(t, page.Keyboard().Press("Escape"))
+	must(t, page.Locator(`.nav a[href="/uploads"]`).Click())
+
+	row := page.Locator("#upload-queue li")
+	must(t, row.GetByText("Título grande demais.").WaitFor())
+	title := row.GetByLabel("Título")
+	if sent, err := title.InputValue(); err != nil || sent != long {
+		t.Fatalf("title to correct: %q, err %v; want the one sent", sent, err)
+	}
+	must(t, title.Fill("Night Drive"))
+	must(t, row.GetByLabel("Artista").Fill("Kavinsky"))
+	must(t, title.Press("Enter"))
+	must(t, row.GetByText("Adicionada: Night Drive — Kavinsky").WaitFor())
+
+	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+	must(t, err)
+	if len(songs) != 1 || songs[0].Title != "Night Drive" || songs[0].Artist != "Kavinsky" {
+		t.Errorf("stored songs: got %+v, want the corrected one", songs)
+	}
+	// Nothing is left to correct.
+	if visible, err := title.IsVisible(); err != nil || visible {
+		t.Errorf("title field after the upload: visible %v, err %v", visible, err)
 	}
 }
 

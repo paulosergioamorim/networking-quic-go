@@ -78,6 +78,8 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
   6. Numa transação: `INSERT songs`, `INSERT song_data ... zeroblob(size)`, cópia
      incremental do temporário para o blob.
   7. Resposta: fragmento htmx com a linha da música (ou o erro).
+- Na página Envios, um envio que falhou mostra título e artista para corrigir antes de
+  tentar de novo.
 - Limites (tamanho por arquivo, cota por usuário) são flags do servidor.
 - Pacotes: `internal/upload` (receber, inspecionar) separado de `internal/store`.
 

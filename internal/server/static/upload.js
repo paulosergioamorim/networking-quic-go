@@ -18,6 +18,17 @@
 		return node;
 	};
 
+	// A field of a row's correction form, and the label that names it.
+	const field = (text, name, fileName, value = "") => {
+		const label = element("label", "", text);
+		const input = element("input");
+		input.name = name;
+		input.value = value;
+		input.autocomplete = "off";
+		label.append(element("span", "visually-hidden", ` de ${fileName}`), input);
+		return label;
+	};
+
 	const count = (state) => items.filter((item) => item.state === state).length;
 
 	// Brings the queue page up to date, if it is the one showing.
@@ -38,7 +49,7 @@
 		item.state = state;
 		item.row.dataset.state = state;
 		item.status.textContent = message;
-		item.retry.hidden = state !== "failed";
+		item.fix.hidden = state !== "failed";
 		show();
 	};
 
@@ -47,11 +58,14 @@
 		const row = element("li");
 		row.tabIndex = -1;
 		const status = element("p", "upload-state");
-		const retry = element("button", "row-action upload-retry", "Tentar de novo");
-		retry.type = "button";
+		const retry = element("button", "row-action", "Tentar de novo");
 		retry.append(element("span", "visually-hidden", ` o envio de ${name}`));
-		row.append(element("p", "upload-name", name), status, retry);
-		const item = { file, fields, row, status, retry };
+		// The server may have refused the title or the artist, so they are sent
+		// again as they read here.
+		const fix = element("form", "upload-fix");
+		fix.append(field("Título", "title", name, fields.title), field("Artista", "artist", name, fields.artist), retry);
+		row.append(element("p", "upload-name", name), status, fix);
+		const item = { file, fields, row, status, fix };
 		items.push(item);
 		setState(item, "queued", "Na fila");
 		return item;
@@ -103,19 +117,15 @@
 
 	const requeue = (failed) => {
 		for (const item of failed) {
+			const { title, artist } = item.fix.elements;
+			item.fields = { title: title.value, artist: artist.value };
 			setState(item, "queued", "Na fila");
 		}
 		run();
 	};
 
 	document.addEventListener("click", (event) => {
-		const retry = event.target.closest(".upload-retry");
-		if (retry) {
-			const item = items.find((each) => each.retry === retry);
-			// The button is about to be hidden, and would take the focus along.
-			item.row.focus();
-			requeue([item]);
-		} else if (event.target.closest(".retry-all")) {
+		if (event.target.closest(".retry-all")) {
 			requeue(items.filter((item) => item.state === "failed"));
 			document.querySelector("#content").focus();
 		}
@@ -152,6 +162,14 @@
 
 	document.addEventListener("submit", (event) => {
 		const form = event.target;
+		if (form.matches(".upload-fix")) {
+			event.preventDefault();
+			const item = items.find((each) => each.fix === form);
+			// The form is about to be hidden, and would take the focus along.
+			item.row.focus();
+			requeue([item]);
+			return;
+		}
 		if (!form.matches(".upload")) {
 			return;
 		}

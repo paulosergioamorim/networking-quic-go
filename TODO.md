@@ -163,5 +163,6 @@ usuário (`-quota`).
 
 - [x] Formulário no catálogo; a resposta htmx acrescenta a linha sem interromper o player
 - [x] O erro do upload aparece no formulário
+- [x] Um envio que falhou permite corrigir título e artista antes de tentar de novo
 - [x] Flags `-max-upload` e `-quota`
 - [x] e2e: enviar um arquivo com uma música tocando não a interrompe

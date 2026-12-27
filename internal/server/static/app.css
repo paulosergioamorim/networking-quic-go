@@ -219,13 +219,15 @@ code {
 	display: grid;
 	gap: 1rem;
 }
-.upload label {
+.upload label,
+.upload-fix label {
 	display: grid;
 	gap: 0.25rem;
 	color: var(--smoke);
 	font-size: 0.875rem;
 }
-.upload input {
+.upload input,
+.upload-fix input {
 	padding: 0.375rem 0.5rem;
 	border: 1px solid var(--smoke);
 	border-radius: 6px;
@@ -405,18 +407,23 @@ code {
 }
 .upload-queue li {
 	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 0.25rem 1rem;
-	align-items: center;
+	gap: 0.25rem;
 	padding: 0.75rem;
 	border-bottom: 1px solid var(--wing);
 	overflow-wrap: anywhere;
 }
-.upload-queue p { grid-column: 1; margin: 0; }
+.upload-queue p { margin: 0; }
 .upload-queue .upload-name { font-weight: 600; }
 .upload-queue .upload-state { color: var(--smoke); font-size: 0.875rem; }
 .upload-queue [data-state="failed"] .upload-state { color: var(--amber); }
-.upload-queue .upload-retry { grid-area: 1 / 2 / span 2; }
+/* Not on the bare class, which would show the form while it is hidden. */
+.upload-fix:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	align-items: end;
+	margin-top: 0.5rem;
+}
 .retry-all { margin-bottom: 1rem; }
 
 /* Numbered here, so that removing a row renumbers the ones after it. */
