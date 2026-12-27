@@ -203,7 +203,7 @@ go vet ./...
 go test ./...     # SQLite real em diretório temporário; HTTP/3 testado em loopback
 ```
 
-Os testes de navegador ficam fora dessa suíte. Na primeira vez, instale o Chromium do
+Os testes de navegador ficam fora dessa suíte, mas o CI os roda num job próprio. Na primeira vez, instale o Chromium do
 Playwright, sabendo que a instalação remove de `~/.cache/ms-playwright` as versões que
 nenhum projeto registrado usa:
 

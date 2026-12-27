@@ -33,3 +33,19 @@ jobs:
       # -race also covers the concurrent paths: HTTP/3 and TCP servers, key log, qlog.
       - name: go test
         run: go test -race ./...
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Without a version, the command is the one of the playwright-go in go.mod.
+      - name: install Chromium
+        run: go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium
+
+      - name: go test
+        run: go test -tags e2e ./e2e
