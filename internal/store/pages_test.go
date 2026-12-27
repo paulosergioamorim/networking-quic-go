@@ -83,3 +83,20 @@ func TestPlaylistPageStartsAfterAPosition(t *testing.T) {
 		t.Fatalf("page of someone else's playlist: got err %v, want ErrNotFound", err)
 	}
 }
+
+func TestParseSortFallsBackToTitle(t *testing.T) {
+	tests := []struct {
+		name string
+		want store.Sort
+	}{
+		{"title", store.ByTitle},
+		{"artist", store.ByArtist},
+		{"", store.ByTitle},
+		{"duration", store.ByTitle},
+	}
+	for _, tt := range tests {
+		if got := store.ParseSort(tt.name); got != tt.want {
+			t.Errorf("ParseSort(%q): got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}

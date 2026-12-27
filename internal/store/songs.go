@@ -33,6 +33,14 @@ const (
 	ByArtist Sort = "artist"
 )
 
+// ParseSort is the order named name, by title unless by artist.
+func ParseSort(name string) Sort {
+	if Sort(name) == ByArtist {
+		return ByArtist
+	}
+	return ByTitle
+}
+
 // ErrQuotaExceeded rejects a song that would take its uploader over the quota.
 var ErrQuotaExceeded = errors.New("quota exceeded")
 

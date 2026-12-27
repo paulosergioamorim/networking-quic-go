@@ -31,14 +31,6 @@ type Row struct {
 	Removable bool
 }
 
-// SortOf is the order the query of r asks for, by title unless by artist.
-func SortOf(r *http.Request) store.Sort {
-	if r.URL.Query().Get("sort") == string(store.ByArtist) {
-		return store.ByArtist
-	}
-	return store.ByTitle
-}
-
 // cursor is the song the query names as the last one already listed, if any.
 func cursor(r *http.Request) *store.Song {
 	q := r.URL.Query()
@@ -52,7 +44,7 @@ func cursor(r *http.Request) *store.Song {
 // load reads the page of the catalog that the query of r asks for, as its user
 // sees it.
 func load(r *http.Request, st *store.Store) (Page, error) {
-	sort := SortOf(r)
+	sort := store.ParseSort(r.URL.Query().Get("sort"))
 	// One more than shown, to know whether another page follows.
 	songs, err := st.SongsPage(r.Context(), sort, cursor(r), pageSize+1)
 	if err != nil {

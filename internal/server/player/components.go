@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/catalog"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
@@ -27,7 +26,7 @@ func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
 	if err != nil {
 		return playerData{}, err
 	}
-	sort := catalog.SortOf(r)
+	sort := store.ParseSort(r.URL.Query().Get("sort"))
 	next, err := st.SongsPage(r.Context(), sort, &song, 1)
 	if err == nil && len(next) == 0 {
 		next, err = st.SongsPage(r.Context(), sort, nil, 1)
