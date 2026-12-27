@@ -188,23 +188,20 @@ func TestDeletePlaylist(t *testing.T) {
 	_, err := page.Evaluate(`document.querySelector("#player").dataset.mark = "kept"`)
 	must(t, err)
 
-	accept := false
-	page.OnDialog(func(d playwright.Dialog) {
-		if accept {
-			d.Accept()
-		} else {
-			d.Dismiss()
-		}
-	})
 	button := page.Locator(".delete-playlist")
+	confirm := page.GetByRole("dialog")
+	answer := func(name string) {
+		t.Helper()
+		must(t, button.Click())
+		must(t, confirm.GetByRole("button", playwright.LocatorGetByRoleOptions{Name: name}).Click())
+	}
 
-	must(t, button.Click())
+	answer("Cancelar")
 	if _, err := st.Playlist(ctx, userID, playlist); err != nil {
 		t.Fatalf("playlist after dismissing the confirmation: %v", err)
 	}
 
-	accept = true
-	must(t, button.Click())
+	answer("Apagar playlist")
 	must(t, page.WaitForURL("**/playlists"))
 	must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
 	if _, err := st.Playlist(ctx, userID, playlist); !errors.Is(err, store.ErrNotFound) {

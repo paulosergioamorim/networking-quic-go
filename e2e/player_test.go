@@ -118,5 +118,7 @@ func TestNextButton(t *testing.T) {
 
 	must(t, next.Click())
 	playing("second")
-	wantDisabled("last song", true)
+	wantDisabled("last song", false)
+	must(t, next.Click())
+	playing("first")
 }

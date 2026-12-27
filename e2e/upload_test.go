@@ -37,14 +37,14 @@ func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	openUpload(t, page)
 	form := page.Locator("form.upload")
 	must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
-	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+	must(t, form.Locator(`[name=files]`).SetInputFiles([]playwright.InputFile{
 		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: bytes.Repeat(frame, 40)},
 	}))
 	must(t, form.Locator("button").Click())
 
 	until("new row", `() => document.querySelectorAll("#songs tr").length === 2`)
 	// A status region, so that a screen reader announces it.
-	must(t, page.GetByRole("status").GetByText("Adicionada: Night Drive").WaitFor())
+	must(t, page.GetByRole("status").GetByText("1 arquivo na fila").WaitFor())
 	until("count", `() => document.querySelector("#song-count").textContent.trim() === "2 músicas"`)
 	until("form cleared", `() => document.querySelector("form.upload [name=title]").value === ""`)
 	until("still playing", `() => { const a = document.querySelector("#player"); return a.marked && !a.paused }`)
@@ -96,11 +96,11 @@ func TestClosingTheUploadModalClearsItsMessage(t *testing.T) {
 	must(t, goTo(page, "/"))
 	openUpload(t, page)
 	form := page.Locator("form.upload")
-	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+	must(t, form.Locator(`[name=files]`).SetInputFiles([]playwright.InputFile{
 		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: []byte("just some text")},
 	}))
 	must(t, form.Locator("button").Click())
-	must(t, page.Locator("#upload-result [role=alert]").WaitFor())
+	must(t, page.Locator("#upload-result p").WaitFor())
 
 	must(t, page.Keyboard().Press("Escape"))
 	openUpload(t, page)
@@ -121,26 +121,23 @@ func TestUploadErrorsAreShown(t *testing.T) {
 		content []byte
 		message string
 	}{
-		{"not an MP3", []byte("just some text"), "O arquivo não é um MP3."},
-		{"over the size limit", make([]byte, 21<<20), "Arquivo grande demais."},
+		{"not-an-mp3.mp3", []byte("just some text"), "O arquivo não é um MP3."},
+		{"too-big.mp3", make([]byte, 21<<20), "Arquivo grande demais."},
 	}
 	for _, tt := range tests {
-		must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
-		must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
-			{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: tt.content},
+		must(t, form.Locator(`[name=files]`).SetInputFiles([]playwright.InputFile{
+			{Name: tt.name, MimeType: "audio/mpeg", Buffer: tt.content},
 		}))
 		must(t, form.Locator("button").Click())
+	}
 
-		_, err := page.WaitForFunction(
-			`message => document.querySelector("#upload-result [role=alert]")?.textContent === message`,
-			tt.message, playwright.PageWaitForFunctionOptions{Timeout: playwright.Float(10000)})
-		if err != nil {
-			shown, _ := page.Locator("#upload-result").TextContent()
-			t.Fatalf("%s: #upload-result shows %q, want %q: %v", tt.name, shown, tt.message, err)
-		}
-		// What was typed stays, to correct and send again.
-		if title, err := form.Locator(`[name=title]`).InputValue(); err != nil || title != "Night Drive" {
-			t.Fatalf("%s: title field holds %q, err %v; want Night Drive", tt.name, title, err)
+	must(t, page.Keyboard().Press("Escape"))
+	must(t, page.Locator(`.nav a[href="/uploads"]`).Click())
+	for _, tt := range tests {
+		row := page.Locator("#upload-queue li", playwright.PageLocatorOptions{HasText: tt.name})
+		if err := row.GetByText(tt.message).WaitFor(playwright.LocatorWaitForOptions{Timeout: playwright.Float(10000)}); err != nil {
+			shown, _ := row.TextContent()
+			t.Fatalf("%s: row shows %q, want %q: %v", tt.name, shown, tt.message, err)
 		}
 	}
 }
@@ -153,11 +150,11 @@ func TestFirstUploadShowsInTheCatalog(t *testing.T) {
 	form := page.Locator("form.upload")
 	frame := append([]byte{0xFF, 0xFB, 0x90, 0x00}, make([]byte, 413)...)
 	must(t, form.Locator(`[name=title]`).Fill("Night Drive"))
-	must(t, form.Locator(`[name=file]`).SetInputFiles([]playwright.InputFile{
+	must(t, form.Locator(`[name=files]`).SetInputFiles([]playwright.InputFile{
 		{Name: "a.mp3", MimeType: "audio/mpeg", Buffer: bytes.Repeat(frame, 40)},
 	}))
 	must(t, form.Locator("button").Click())
-	must(t, page.GetByRole("status").GetByText("Adicionada: Night Drive").WaitFor())
+	must(t, page.GetByRole("status").GetByText("1 arquivo na fila").WaitFor())
 	must(t, page.Keyboard().Press("Escape"))
 	must(t, page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Músicas"}).GetByText("Night Drive").WaitFor())
 }

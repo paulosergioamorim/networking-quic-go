@@ -161,8 +161,8 @@ func TestRenameKeepsTheFocus(t *testing.T) {
 func TestDeletingAPlaylistFocusesTheHeading(t *testing.T) {
 	_, page, _, playlist := signedIn(t)
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
-	page.OnDialog(func(d playwright.Dialog) { d.Accept() })
 	must(t, page.Locator(".delete-playlist").Press("Enter"))
+	must(t, page.GetByRole("dialog").GetByRole("button", playwright.LocatorGetByRoleOptions{Name: "Apagar playlist"}).Press("Enter"))
 	_, err := page.WaitForFunction(`() => document.activeElement.matches("h1") &&
 		document.activeElement.textContent.trim() === "Playlists"`, nil)
 	if err != nil {
