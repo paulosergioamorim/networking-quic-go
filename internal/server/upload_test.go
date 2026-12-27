@@ -435,3 +435,28 @@ func TestUploadWithOversizedFieldRejected(t *testing.T) {
 
 	wantUploadError(t, rec, http.StatusRequestEntityTooLarge, "Formulário grande demais.")
 }
+
+// Each file picked is sent by upload.js in its own POST /songs, so that the size
+// limit, the quota and the errors stay per file.
+func TestCatalogUploadsFilesAndFolders(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+	page := func(path string) (int, string) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec.Code, rec.Body.String()
+	}
+
+	_, catalog := page("/")
+	for _, want := range []*regexp.Regexp{
+		regexp.MustCompile(`<input type="file" [^>]*multiple`),
+		regexp.MustCompile(`<input type="file" [^>]*webkitdirectory`),
+		regexp.MustCompile(`<script src="/static/upload\.js"`),
+	} {
+		if !want.MatchString(catalog) {
+			t.Errorf("catalog lacks %s", want)
+		}
+	}
+	if code, _ := page("/static/upload.js"); code != http.StatusOK {
+		t.Errorf("GET /static/upload.js: got %d, want 200", code)
+	}
+}

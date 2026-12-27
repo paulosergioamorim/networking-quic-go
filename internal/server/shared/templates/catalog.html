@@ -17,8 +17,9 @@
 				<h2 id="upload-title">Enviar música</h2>
 				<button type="button" class="row-action" commandfor="upload" command="close">Fechar</button>
 			</header>
-			<form class="upload" hx-post="/songs" hx-encoding="multipart/form-data" hx-target="#upload-result" hx-on::after-request="if (event.detail.xhr.status < 300) this.reset()">
-				<label>Arquivo MP3<input type="file" name="file" accept=".mp3,audio/mpeg" required></label>
+			<form class="upload">
+				<label>Arquivos MP3<input type="file" name="files" accept=".mp3,audio/mpeg" multiple></label>
+				<label>Ou uma pasta inteira<input type="file" name="folder" webkitdirectory></label>
 				<label>Título (opcional)<input name="title" autocomplete="off"></label>
 				<label>Artista (opcional)<input name="artist" autocomplete="off"></label>
 				<button class="btn-secondary">Enviar</button>
