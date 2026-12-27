@@ -155,3 +155,17 @@ func TestPlaylistTracksArePagedBy50(t *testing.T) {
 		t.Fatalf("after moving down: got %d tracks, want 51", n)
 	}
 }
+
+// confirm.js shows the question of hx-confirm in this dialog instead of the one
+// of the browser. It is outside #content, so it survives the swaps.
+func TestPagesHaveAConfirmationDialog(t *testing.T) {
+	h := withSession(t, server.New(newStore(t)))
+	for _, path := range []string{"/", "/playlists", "/uploads"} {
+		body := send(t, h, http.MethodGet, path, nil)
+		for _, want := range []string{`<dialog id="confirm"`, `<script src="/static/confirm.js"`} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s lacks %s", path, want)
+			}
+		}
+	}
+}

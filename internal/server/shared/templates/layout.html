@@ -14,6 +14,7 @@
 	<script src="/static/playlist.js"></script>
 	<script src="/static/player.js"></script>
 	<script src="/static/upload.js"></script>
+	<script src="/static/confirm.js"></script>
 </head>
 {{- end}}
 
@@ -41,6 +42,7 @@
 {{end}}
 
 {{define "playbar"}}
+	{{template "confirm-dialog"}}
 	<footer class="playbar">
 		<div id="now-playing" class="now-playing"><span class="now-artist">Escolha uma música para tocar.</span></div>
 		<div class="transport">
@@ -67,4 +69,17 @@
 		</div>
 		<audio id="player"></audio>
 	</footer>
+{{end}}
+
+{{/* confirm.js fills it in with the question of hx-confirm and the name of the action. */}}
+{{define "confirm-dialog"}}
+	<dialog id="confirm" class="modal" aria-labelledby="confirm-question" closedby="any">
+		<form method="dialog">
+			<p id="confirm-question"></p>
+			<div class="modal-actions">
+				<button class="btn-secondary" value="cancel" autofocus>Cancelar</button>
+				<button class="btn-primary" value="ok"></button>
+			</div>
+		</form>
+	</dialog>
 {{end}}

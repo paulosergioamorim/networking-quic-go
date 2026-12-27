@@ -194,6 +194,15 @@ code {
 }
 .modal::backdrop { background: rgb(0 0 0 / 0.6); }
 
+#confirm p { margin: 0 0 1rem; overflow-wrap: anywhere; }
+
+.modal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	justify-content: flex-end;
+}
+
 .modal-header {
 	display: flex;
 	gap: 1rem;
