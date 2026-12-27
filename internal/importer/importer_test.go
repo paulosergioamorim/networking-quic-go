@@ -67,7 +67,7 @@ func TestDirSkipsNonMP3(t *testing.T) {
 		t.Fatalf("got report %+v, want 1 added and fake.mp3 skipped with ErrNotMP3", report)
 	}
 
-	songs, err := st.Songs(ctx)
+	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func importDir(t *testing.T, dir string) []store.Song {
 	if _, err := importer.Dir(ctx, st, dir); err != nil {
 		t.Fatal(err)
 	}
-	songs, err := st.Songs(ctx)
+	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

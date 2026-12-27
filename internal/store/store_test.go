@@ -69,7 +69,7 @@ func TestAddSongDedupesByContent(t *testing.T) {
 			again, added, err, first)
 	}
 
-	songs, err := st.Songs(ctx)
+	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

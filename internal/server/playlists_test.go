@@ -184,9 +184,9 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 		}
 	}
 
-	songs, err := st.PlaylistSongs(ctx, anaID, playlist)
+	songs, _, err := st.PlaylistPage(ctx, anaID, playlist, -1, 10)
 	if err != nil || len(songs) != 1 || songs[0].ID != song {
-		t.Errorf("PlaylistSongs: got %+v, err %v; want the one added song", songs, err)
+		t.Errorf("PlaylistPage: got %+v, err %v; want the one added song", songs, err)
 	}
 }
 
@@ -316,7 +316,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 // titles concatenates the song titles of a playlist in playing order.
 func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 	t.Helper()
-	songs, err := st.PlaylistSongs(context.Background(), userID, playlistID)
+	songs, _, err := st.PlaylistPage(context.Background(), userID, playlistID, -1, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

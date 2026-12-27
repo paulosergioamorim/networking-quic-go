@@ -20,6 +20,7 @@ import (
 	"github.com/quic-go/quic-go/http3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
@@ -88,7 +89,7 @@ func TestUploadOfNonMP3Rejected(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.Songs(context.Background())
+			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +142,7 @@ func TestUploadOverSizeLimitRejected(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.Songs(context.Background())
+			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -237,7 +238,7 @@ func TestUploadTitleAndArtist(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.Songs(context.Background())
+			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -298,7 +299,7 @@ func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
 		}
 	}
 
-	songs, err := st.Songs(context.Background())
+	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +321,7 @@ func TestUploadRecordsWhoSentTheSong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	songs, err := st.Songs(ctx)
+	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +353,7 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 		}
 	}
 
-	songs, err := st.Songs(context.Background())
+	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

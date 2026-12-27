@@ -20,15 +20,15 @@ func TestDeleteSong(t *testing.T) {
 	req.Header.Set("Content-Type", contentType)
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	ctx := context.Background()
-	imported, _, err := st.AddSong(ctx, store.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	songs, err := st.Songs(ctx)
+	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mine := songs[0].ID
+	imported, _, err := st.AddSong(ctx, store.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	do := func(method, path string) (int, string) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))

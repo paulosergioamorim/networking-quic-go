@@ -101,27 +101,32 @@ func (s *Store) AddToPlaylist(ctx context.Context, userID, playlistID, songID in
 	return nil
 }
 
-// PlaylistSongs lists the songs of playlist playlistID of userID in playing
-// order, or returns ErrNotFound.
-func (s *Store) PlaylistSongs(ctx context.Context, userID, playlistID int64) ([]Song, error) {
-	// An empty playlist and someone else's both yield no rows below.
+// PlaylistPage lists up to limit tracks of playlist playlistID of userID that
+// come after position after (-1 for the first ones), and how many tracks it has.
+// It returns ErrNotFound if the playlist is not the user's.
+func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, after, limit int) ([]Song, int, error) {
+	// An empty playlist and someone else's both yield no rows below. MAX reads
+	// the end of the primary key: positions are contiguous.
 	var found bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM playlists WHERE id = ? AND user_id = ?)`,
-		playlistID, userID).Scan(&found)
+	var total int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM playlists WHERE id = ?1 AND user_id = ?2),
+			(SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_songs WHERE playlist_id = ?1)`,
+		playlistID, userID).Scan(&found, &total)
 	if err != nil {
-		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, err)
+		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, err)
 	}
 	if !found {
-		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, ErrNotFound)
+		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, ErrNotFound)
 	}
 	songs, err := s.querySongs(ctx, `
 		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime, COALESCE(s.uploaded_by, 0)
 		FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
-		WHERE ps.playlist_id = ? ORDER BY ps.position`, playlistID)
+		WHERE ps.playlist_id = ? AND ps.position > ? ORDER BY ps.position LIMIT ?`, playlistID, after, limit)
 	if err != nil {
-		return nil, fmt.Errorf("songs of playlist %d: %w", playlistID, err)
+		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, err)
 	}
-	return songs, nil
+	return songs, total, nil
 }
 
 // DeletePlaylist removes playlist id of userID and its tracks, or returns ErrNotFound.

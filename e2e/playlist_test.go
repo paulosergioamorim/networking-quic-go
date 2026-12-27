@@ -60,7 +60,7 @@ func TestDragTrack(t *testing.T) {
 			got, _ := titles.AllTextContents()
 			t.Fatalf("%s: got %v, want %v", step, got, want)
 		}
-		songs, err := st.PlaylistSongs(ctx, userID, playlist)
+		songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
 		must(t, err)
 		var stored []string
 		for _, song := range songs {
@@ -115,7 +115,7 @@ func TestAddToPlaylistFromPopup(t *testing.T) {
 		t.Errorf("message on reopening: %q, err %v; want none", text, err)
 	}
 
-	songs, err := st.PlaylistSongs(ctx, userID, playlist)
+	songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
 	must(t, err)
 	if len(songs) != 1 || songs[0].Title != "a" {
 		t.Errorf("stored songs: got %+v, want the one added", songs)

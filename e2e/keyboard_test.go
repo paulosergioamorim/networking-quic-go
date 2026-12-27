@@ -64,7 +64,7 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join("") === want`,
 			want)
 		must(t, err)
-		songs, err := st.PlaylistSongs(ctx, userID, playlist)
+		songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
 		must(t, err)
 		var got string
 		for _, song := range songs {

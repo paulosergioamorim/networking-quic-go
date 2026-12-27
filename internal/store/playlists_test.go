@@ -121,7 +121,7 @@ func TestAddToPlaylistAppends(t *testing.T) {
 		}
 	}
 
-	songs, err := st.PlaylistSongs(ctx, ana, playlist)
+	songs, _, err := st.PlaylistPage(ctx, ana, playlist, -1, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +130,10 @@ func TestAddToPlaylistAppends(t *testing.T) {
 		got = append(got, song.Title)
 	}
 	if want := []string{"second", "first", "second"}; !slices.Equal(got, want) {
-		t.Errorf("PlaylistSongs: got %v, want %v", got, want)
+		t.Errorf("PlaylistPage: got %v, want %v", got, want)
 	}
-	if _, err := st.PlaylistSongs(ctx, bia, playlist); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("PlaylistSongs of another user: got err %v, want ErrNotFound", err)
+	if _, _, err := st.PlaylistPage(ctx, bia, playlist, -1, 10); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("PlaylistPage of another user: got err %v, want ErrNotFound", err)
 	}
 }
 
@@ -162,8 +162,8 @@ func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 	if err := st.DeletePlaylist(ctx, ana, playlist); err != nil {
 		t.Fatalf("DeletePlaylist by the owner: %v", err)
 	}
-	if _, err := st.PlaylistSongs(ctx, ana, playlist); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("PlaylistSongs of a deleted playlist: got err %v, want ErrNotFound", err)
+	if _, _, err := st.PlaylistPage(ctx, ana, playlist, -1, 10); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("PlaylistPage of a deleted playlist: got err %v, want ErrNotFound", err)
 	}
 
 	// SQLite hands the freed id to the next playlist, which would inherit any track left behind.
@@ -171,9 +171,9 @@ func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	songs, err := st.PlaylistSongs(ctx, ana, next)
+	songs, _, err := st.PlaylistPage(ctx, ana, next, -1, 10)
 	if err != nil || len(songs) != 0 {
-		t.Errorf("PlaylistSongs of a new playlist: got %+v, err %v; want none", songs, err)
+		t.Errorf("PlaylistPage of a new playlist: got %+v, err %v; want none", songs, err)
 	}
 }
 
@@ -280,7 +280,7 @@ func TestMoveInPlaylist(t *testing.T) {
 // playlistTitles concatenates the song titles of a playlist in playing order.
 func playlistTitles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 	t.Helper()
-	songs, err := st.PlaylistSongs(context.Background(), userID, playlistID)
+	songs, _, err := st.PlaylistPage(context.Background(), userID, playlistID, -1, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
