@@ -361,7 +361,7 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 	}
 }
 
-func TestRepeatedUploadAppendsNoRow(t *testing.T) {
+func TestOnlyAnAddedSongReloadsTheCatalog(t *testing.T) {
 	h := withSession(t, server.New(newStore(t)))
 	send := func() string {
 		body, contentType := uploadForm(t, "Night Drive.mp3", mp3Audio())
@@ -369,15 +369,16 @@ func TestRepeatedUploadAppendsNoRow(t *testing.T) {
 		req.Header.Set("Content-Type", contentType)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
-		return rec.Body.String()
+		return rec.Header().Get("HX-Trigger")
 	}
 
-	const row = "Tocar Night Drive"
-	if added := send(); !strings.Contains(added, row) {
-		t.Fatalf("response lacks the new row:\n%s", added)
+	// The catalog is in an order, so the answer does not say where a new song
+	// goes: it has the list load itself again.
+	if added := send(); added != "catalog-changed" {
+		t.Errorf("added: got HX-Trigger %q, want catalog-changed", added)
 	}
-	if again := send(); strings.Contains(again, row) {
-		t.Errorf("a song already listed is appended again:\n%s", again)
+	if again := send(); again != "" {
+		t.Errorf("already there: got HX-Trigger %q, want none", again)
 	}
 }
 

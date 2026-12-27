@@ -3,9 +3,9 @@ package player
 import (
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/catalog"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
@@ -17,25 +17,27 @@ type playerData struct {
 }
 
 // catalogSong is the song the query names, followed by the next one in the order
-// the catalog lists them. A malformed id is not found.
+// the catalog was listed in, or by the first. A malformed id is not found.
 func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("song"), 10, 64)
 	if err != nil {
 		return playerData{}, store.ErrNotFound
 	}
-	songs, err := st.Songs(r.Context())
+	song, err := st.Song(r.Context(), id)
 	if err != nil {
 		return playerData{}, err
 	}
-	i := slices.IndexFunc(songs, func(s store.Song) bool { return s.ID == id })
-	if i < 0 {
-		return playerData{}, store.ErrNotFound
+	sort := catalog.SortOf(r)
+	next, err := st.SongsPage(r.Context(), sort, &song, 1)
+	if err == nil && len(next) == 0 {
+		next, err = st.SongsPage(r.Context(), sort, nil, 1)
 	}
-	data := playerData{Song: songs[i]}
-	if i+1 < len(songs) {
-		data.Next = fmt.Sprintf("/player?song=%d", songs[i+1].ID)
-	} else {
-		data.Next = fmt.Sprintf("/player?song=%d", songs[0].ID)
+	if err != nil {
+		return playerData{}, err
+	}
+	data := playerData{Song: song}
+	if len(next) > 0 {
+		data.Next = fmt.Sprintf("/player?song=%d&sort=%s", next[0].ID, sort)
 	}
 	return data, nil
 }
@@ -45,18 +47,19 @@ func catalogSong(r *http.Request, st *store.Store) (playerData, error) {
 func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
 	id, idErr := strconv.ParseInt(r.URL.Query().Get("playlist"), 10, 64)
 	position, positionErr := strconv.Atoi(r.URL.Query().Get("position"))
-	if idErr != nil || positionErr != nil {
+	if idErr != nil || positionErr != nil || position < 0 {
 		return playerData{}, store.ErrNotFound
 	}
-	songs, err := st.PlaylistSongs(r.Context(), shared.UserID(r), id)
+	// The track and the one after it.
+	songs, _, err := st.PlaylistPage(r.Context(), shared.UserID(r), id, position-1, 2)
 	if err != nil {
 		return playerData{}, err
 	}
-	if position < 0 || position >= len(songs) {
+	if len(songs) == 0 {
 		return playerData{}, store.ErrNotFound
 	}
-	data := playerData{Song: songs[position]}
-	if position+1 < len(songs) {
+	data := playerData{Song: songs[0]}
+	if len(songs) > 1 {
 		data.Next = fmt.Sprintf("/player?playlist=%d&position=%d", id, position+1)
 	}
 	return data, nil

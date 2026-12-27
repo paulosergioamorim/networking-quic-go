@@ -45,8 +45,11 @@ func TestDeleteSong(t *testing.T) {
 		t.Errorf("DELETE of a song of someone else: got %d, want 404", code)
 	}
 	code, page := do(http.MethodDelete, "/songs/"+strconv.FormatInt(mine, 10))
-	if code != http.StatusOK || strings.Contains(page, "Mine") || !strings.Contains(page, "Imported") {
-		t.Fatalf("DELETE of an own song: got %d, want 200 with the catalog without it:\n%s", code, page)
+	if code != http.StatusOK || !strings.Contains(page, "1 música<") {
+		t.Fatalf("DELETE of an own song: got %d, want 200 with the new count:\n%s", code, page)
+	}
+	if _, catalog := do(http.MethodGet, "/"); strings.Contains(catalog, "Mine") || !strings.Contains(catalog, "Imported") {
+		t.Errorf("catalog should lack only the removed song:\n%s", catalog)
 	}
 	if code, _ := do(http.MethodGet, "/songs/"+strconv.FormatInt(mine, 10)+"/audio"); code != http.StatusNotFound {
 		t.Errorf("audio of the removed song: got %d, want 404", code)

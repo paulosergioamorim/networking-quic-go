@@ -8,13 +8,13 @@
 			<h1>
 				<input class="title-input inline-edit" name="name" value="{{.Name}}" aria-label="Nome da playlist" title="Clique para renomear" autocomplete="off" hx-put="/playlists/{{.ID}}" hx-trigger="change" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
 			</h1>
-			<p class="stage-meta">{{len .Songs}} {{if eq (len .Songs) 1}}música{{else}}músicas{{end}}</p>
+			<p class="stage-meta">{{.Total}} {{if eq .Total 1}}música{{else}}músicas{{end}}</p>
 		</header>
 		<button class="row-action delete-playlist" hx-delete="/playlists/{{.ID}}" hx-confirm="Apagar a playlist “{{.Name}}”?" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-replace-url="/playlists">Apagar playlist</button>
 		{{with .Error}}
 			<p class="form-error" role="alert">{{.}}</p>
 		{{end}}
-		{{if .Songs}}
+		{{if .Tracks}}
 			<table class="tracks">
 				<caption class="visually-hidden">Faixas</caption>
 				<thead>
@@ -26,25 +26,7 @@
 					</tr>
 				</thead>
 				<tbody data-playlist="{{.ID}}">
-					{{range $i, $s := .Songs}}
-						<tr>
-							<td class="col-num">
-								<div class="num-cell">
-									<span class="drag-handle" title="Arraste para reordenar" aria-hidden="true">⠿</span>
-									<span class="track-num">{{inc $i}}</span><button class="play" hx-get="/player?playlist={{$.ID}}&amp;position={{$i}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
-										<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
-									</button>
-								</div>
-							</td>
-							<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
-							<td class="col-time">{{duration .Duration}}</td>
-							<td class="col-actions">
-								<button class="row-action" hx-post="/playlists/{{$.ID}}/tracks/{{$i}}/move" hx-vals='{"to": {{dec $i}}}' hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Subir {{.Title}}" data-move="up"{{if eq $i 0}} disabled{{end}}>↑</button>
-								<button class="row-action" hx-post="/playlists/{{$.ID}}/tracks/{{$i}}/move" hx-vals='{"to": {{inc $i}}}' hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Descer {{.Title}}" data-move="down"{{if eq (inc $i) (len $.Songs)}} disabled{{end}}>↓</button>
-								<button class="row-action" hx-delete="/playlists/{{$.ID}}/tracks/{{$i}}" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Remover {{.Title}}" data-remove="{{$i}}">Remover</button>
-							</td>
-						</tr>
-					{{end}}
+					{{template "track-rows" .}}
 				</tbody>
 			</table>
 		{{else}}
@@ -54,3 +36,32 @@
 	{{- template "playbar"}}
 </body>
 </html>
+
+{{define "track-rows"}}
+	{{range .Tracks}}
+		{{template "track-row" .}}
+	{{end}}
+	{{with .More}}
+		{{template "more-row" .}}
+	{{end}}
+{{- end}}
+
+{{define "track-row" -}}
+	<tr>
+		<td class="col-num">
+			<div class="num-cell">
+				<span class="drag-handle" title="Arraste para reordenar" aria-hidden="true">⠿</span>
+				<span class="track-num">{{inc .Position}}</span><button class="play" hx-get="/player?playlist={{.PlaylistID}}&amp;position={{.Position}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+					<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+				</button>
+			</div>
+		</td>
+		<td><span class="track-title">{{.Title}}</span><span class="track-artist">{{.Artist}}</span></td>
+		<td class="col-time">{{duration .Duration}}</td>
+		<td class="col-actions">
+			<button class="row-action" hx-post="/playlists/{{.PlaylistID}}/tracks/{{.Position}}/move" hx-vals='{"to": {{dec .Position}}}' hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Subir {{.Title}}" data-move="up"{{if eq .Position 0}} disabled{{end}}>↑</button>
+			<button class="row-action" hx-post="/playlists/{{.PlaylistID}}/tracks/{{.Position}}/move" hx-vals='{"to": {{inc .Position}}}' hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Descer {{.Title}}" data-move="down"{{if eq (inc .Position) .Total}} disabled{{end}}>↓</button>
+			<button class="row-action" hx-delete="/playlists/{{.PlaylistID}}/tracks/{{.Position}}" hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Remover {{.Title}}" data-remove="{{.Position}}">Remover</button>
+		</td>
+	</tr>
+{{- end}}

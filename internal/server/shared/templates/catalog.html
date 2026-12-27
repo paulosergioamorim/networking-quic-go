@@ -6,7 +6,7 @@
 	<main id="content" class="stage" tabindex="-1" hx-history-elt>
 		<header class="stage-header">
 			<h1>Catálogo</h1>
-			<p class="stage-meta" id="song-count">{{template "song-count" (len .Songs)}}</p>
+			<p class="stage-meta" id="song-count">{{template "song-count" .Total}}</p>
 		</header>
 		<button type="button" class="btn-secondary open-modal" commandfor="upload" command="show-modal">
 			<svg viewBox="0 0 32 32" aria-hidden="true"><use href="/static/add.svg#icon"/></svg>
@@ -26,7 +26,14 @@
 				<div id="upload-result" role="status"></div>
 			</form>
 		</dialog>
-		<table class="tracks">
+		<nav class="sort" aria-label="Ordenar por" hx-boost="true" hx-target="#content" hx-select="#content" hx-swap="outerHTML">
+			<span aria-hidden="true">Ordenar por</span>
+			<a href="/?sort=title"{{if eq .Sort "title"}} aria-current="true"{{end}}>Título</a>
+			<a href="/?sort=artist"{{if eq .Sort "artist"}} aria-current="true"{{end}}>Artista</a>
+		</nav>
+		{{/* upload.js adds songs while the page shows: they belong wherever the order puts them. */}}
+		<div hidden hx-get="/songs?sort={{.Sort}}" hx-trigger="catalog-changed from:body delay:300ms" hx-target="#songs" hx-swap="innerHTML"></div>
+		<table class="tracks catalog">
 			<caption class="visually-hidden">Músicas</caption>
 			<thead>
 				<tr>
@@ -40,9 +47,7 @@
 				</tr>
 			</thead>
 			<tbody id="songs">
-				{{range .Rows}}
-					{{template "song-row" .}}
-				{{end}}
+				{{template "song-rows" .}}
 			</tbody>
 		</table>
 		<p class="empty">Nenhuma música no catálogo ainda. Envie um MP3 ou importe um diretório com <code>server import &lt;dir&gt;</code>.</p>

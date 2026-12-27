@@ -43,7 +43,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
-			uploaded(w, r, st, result)
+			uploaded(w, result)
 		case errors.As(err, &tooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
 		case errors.Is(err, multipart.ErrMessageTooLarge):

@@ -1,7 +1,7 @@
 {{define "song-row" -}}
 	<tr>
 		<td class="col-num">
-			<span class="track-num">{{.Number}}</span><button class="play" hx-get="/player?song={{.ID}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
+			<span class="track-num"></span><button class="play" hx-get="/player?song={{.ID}}&amp;sort={{.Sort}}" hx-target="#player" hx-swap="outerHTML" aria-label="Tocar {{.Title}}">
 				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
 			</button>
 		</td>
@@ -31,10 +31,42 @@
 		{{end}}
 		<td class="col-remove">
 			{{if .Removable}}
-				<button type="button" class="row-action" hx-delete="/songs/{{.ID}}" hx-confirm="Remover “{{.Title}}” do catálogo? Ela também sai de todas as playlists." hx-target="#content" hx-select="#content" hx-swap="outerHTML" hx-disabled-elt="this" aria-label="Remover {{.Title}}" data-delete-song>Remover</button>
+				<button type="button" class="row-action" hx-delete="/songs/{{.ID}}" hx-confirm="Remover “{{.Title}}” do catálogo? Ela também sai de todas as playlists." hx-target="closest tr" hx-swap="delete" hx-disabled-elt="this" aria-label="Remover {{.Title}}" data-delete-song>Remover</button>
 			{{end}}
 		</td>
 	</tr>
 {{- end}}
 
 {{define "song-count"}}{{.}} {{if eq . 1}}música{{else}}músicas{{end}}{{end}}
+
+{{define "song-rows"}}
+	{{range .Rows}}
+		{{template "song-row" .}}
+	{{end}}
+	{{with .More}}
+		{{template "more-row" .}}
+	{{end}}
+{{- end}}
+
+{{/* Loads the rows that follow when it comes into view, or when pressed. */}}
+{{define "more-row" -}}
+	<tr class="more">
+		<td colspan="5">
+			<button type="button" class="row-action" hx-get="{{.}}" hx-trigger="intersect once, click" hx-target="closest tr" hx-swap="outerHTML">Carregar mais</button>
+		</td>
+	</tr>
+{{- end}}
+
+{{define "catalog_rows"}}
+	{{template "song-rows" .}}
+	{{if .First}}
+		{{template "song-count-oob" .Total}}
+	{{end}}
+{{- end}}
+
+{{/* In a template, so that it survives being parsed among table rows. */}}
+{{define "song-count-oob" -}}
+	<template>
+		<p class="stage-meta" id="song-count" hx-swap-oob="true">{{template "song-count" .}}</p>
+	</template>
+{{- end}}

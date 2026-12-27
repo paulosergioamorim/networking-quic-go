@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS songs (
 	sha256 BLOB UNIQUE, -- of the audio; NULL only inside AddSong's transaction
 	uploaded_by INTEGER REFERENCES users(id) -- NULL if imported from the command line
 );
+-- One per order of the catalog; the rowid, which ends every index, breaks ties.
+CREATE INDEX IF NOT EXISTS songs_by_title ON songs(title COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS songs_by_artist ON songs(artist COLLATE NOCASE, title COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS song_data (
 	song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE,
 	data    BLOB NOT NULL

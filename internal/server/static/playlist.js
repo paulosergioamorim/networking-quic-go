@@ -3,6 +3,7 @@ htmx.onLoad((root) => {
 	for (const list of root.querySelectorAll("tbody[data-playlist]")) {
 		Sortable.create(list, {
 			handle: ".drag-handle",
+			draggable: "tr:not(.more)",
 			animation: 150,
 			onEnd: ({ oldIndex, newIndex }) => {
 				if (oldIndex === newIndex) {
@@ -16,6 +17,15 @@ htmx.onLoad((root) => {
 				});
 			},
 		});
+	}
+});
+
+// A change answers with the whole page, which has to hold the tracks loaded so
+// far, not only the first ones.
+document.addEventListener("htmx:configRequest", (event) => {
+	const list = document.querySelector("tbody[data-playlist]");
+	if (list && event.detail.verb !== "get" && event.detail.path.startsWith("/playlists/")) {
+		event.detail.parameters.shown = list.querySelectorAll("tr:not(.more)").length;
 	}
 });
 

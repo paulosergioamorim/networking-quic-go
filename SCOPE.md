@@ -81,6 +81,13 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - Limites (tamanho por arquivo, cota por usuário) são flags do servidor.
 - Pacotes: `internal/upload` (receber, inspecionar) separado de `internal/store`.
 
+### Listagem
+- Catálogo e faixas de playlist vêm de 50 em 50, com paginação por cursor (keyset).
+- O catálogo ordena por título (padrão) ou por artista e título, sem diferenciar
+  maiúsculas em ASCII; os índices `songs_by_title` e `songs_by_artist` atendem as duas.
+- As faixas de playlist seguem a ordem manual; o cursor é a posição, coberta pela
+  chave primária.
+
 ### Playlists
 - Privadas: só o dono vê e edita.
 - Reprodução em sequência, nas playlists e no catálogo: `hx-trigger="ended"` no `<audio>`

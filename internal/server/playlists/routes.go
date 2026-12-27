@@ -15,6 +15,7 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /playlists", listPlaylists(st))
 	mux.HandleFunc("POST /playlists", createPlaylist(st))
 	mux.HandleFunc("GET /playlists/{id}", showPlaylist(st))
+	mux.HandleFunc("GET /playlists/{id}/tracks", moreTracks(st))
 	mux.HandleFunc("PUT /playlists/{id}", renamePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}", deletePlaylist(st))
 	mux.HandleFunc("DELETE /playlists/{id}/tracks/{position}", removeTrack(st))
@@ -55,7 +56,30 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 			shared.NotFound(w)
 			return
 		}
-		renderPlaylist(w, r, st, id, http.StatusOK, "")
+		renderPlaylist(w, r, st, id, pageSize, http.StatusOK, "")
+	}
+}
+
+// moreTracks answers with the rows that follow position ?after.
+func moreTracks(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := shared.PathID(r)
+		after, err := strconv.Atoi(r.URL.Query().Get("after"))
+		if !ok || err != nil {
+			shared.NotFound(w)
+			return
+		}
+		page := playlistPage{ID: id}
+		err = page.tracksAfter(r, st, after, pageSize)
+		if errors.Is(err, store.ErrNotFound) {
+			shared.NotFound(w)
+			return
+		}
+		if err != nil {
+			shared.ServerError(w, "more tracks", err)
+			return
+		}
+		shared.Render(w, "track-rows", page)
 	}
 }
 
@@ -69,7 +93,7 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 		name := playlistName(r)
 		if name == "" {
 			// Someone else's playlist is still a 404 here.
-			renderPlaylist(w, r, st, id, http.StatusUnprocessableEntity, unnamedPlaylist)
+			renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
 		err := st.RenamePlaylist(r.Context(), shared.UserID(r), id, name)
@@ -81,7 +105,7 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "rename playlist", err)
 			return
 		}
-		renderPlaylist(w, r, st, id, http.StatusOK, "")
+		renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusOK, "")
 	}
 }
 
@@ -125,7 +149,7 @@ func removeTrack(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "remove track", err)
 			return
 		}
-		renderPlaylist(w, r, st, id, http.StatusOK, "")
+		renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusOK, "")
 	}
 }
 
@@ -148,7 +172,7 @@ func moveTrack(st *store.Store) http.HandlerFunc {
 			shared.ServerError(w, "move track", err)
 			return
 		}
-		renderPlaylist(w, r, st, id, http.StatusOK, "")
+		renderPlaylist(w, r, st, id, shownTracks(r, max(from, to)), http.StatusOK, "")
 	}
 }
 

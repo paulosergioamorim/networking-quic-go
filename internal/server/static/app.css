@@ -410,6 +410,21 @@ code {
 .upload-queue .upload-retry { grid-area: 1 / 2 / span 2; }
 .retry-all { margin-bottom: 1rem; }
 
+/* Numbered here, so that removing a row renumbers the ones after it. */
+.catalog tbody { counter-reset: track; }
+.catalog tbody tr:not(.more) { counter-increment: track; }
+.catalog .track-num::before { content: counter(track); }
+.tracks .more td { text-align: center; }
+.sort {
+	display: flex;
+	gap: 0.75rem;
+	align-items: center;
+	margin-block: 1rem;
+	color: var(--smoke);
+	font-size: 0.875rem;
+}
+.sort a[aria-current] { color: var(--amber); }
+
 .tracks .col-add,
 .tracks .col-remove { width: 1%; white-space: nowrap; }
 

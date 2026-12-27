@@ -8,28 +8,31 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
-// Routes registers the catalog page.
+// Routes registers the catalog page, its further rows and the removal of songs.
 func Routes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("GET /{$}", catalog(st))
+	mux.HandleFunc("GET /{$}", catalog(st, "catalog.html"))
+	mux.HandleFunc("GET /songs", catalog(st, "catalog_rows"))
 	mux.HandleFunc("DELETE /songs/{id}", removeSong(st))
 }
 
-func catalog(st *store.Store) http.HandlerFunc {
+func catalog(st *store.Store, template string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		page, err := Load(r, st)
+		page, err := load(r, st)
 		if err != nil {
 			shared.ServerError(w, "catalog", err)
 			return
 		}
-		shared.Render(w, "catalog.html", page)
+		// The first rows replace the list, so the count goes along.
+		shared.Render(w, template, struct {
+			Page
+			First bool
+		}{page, cursor(r) == nil})
 	}
 }
 
-// removeSong removes a song at the request of who uploaded it, and answers with
-// the catalog, of which htmx swaps in the content. To anyone else the song is
-// not found.
+// removeSong removes a song at the request of who uploaded it. htmx removes its
+// row, and the answer brings the new count. To anyone else the song is not found.
 func removeSong(st *store.Store) http.HandlerFunc {
-	show := catalog(st)
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := shared.PathID(r)
 		if !ok {
@@ -41,10 +44,14 @@ func removeSong(st *store.Store) http.HandlerFunc {
 			shared.NotFound(w)
 			return
 		}
+		var total int
+		if err == nil {
+			total, err = st.CountSongs(r.Context())
+		}
 		if err != nil {
 			shared.ServerError(w, "delete song", err)
 			return
 		}
-		show(w, r)
+		shared.Render(w, "song-count-oob", total)
 	}
 }
