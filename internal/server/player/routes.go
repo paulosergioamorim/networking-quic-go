@@ -2,6 +2,7 @@ package player
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -48,8 +49,10 @@ func audio(st *store.Store) http.HandlerFunc {
 			shared.NotFound(w)
 			return
 		}
-		err := st.WithAudio(r.Context(), id, func(mime string, audio io.ReadSeeker) error {
+		err := st.WithAudio(r.Context(), id, func(mime string, sum []byte, audio io.ReadSeeker) error {
 			w.Header().Set("Content-Type", mime)
+			// From the content, not the id, which SQLite may give to another song.
+			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sum))
 			http.ServeContent(w, r, "", time.Time{}, audio)
 			return nil
 		})

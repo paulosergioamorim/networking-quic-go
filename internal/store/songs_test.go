@@ -185,7 +185,7 @@ func TestAddSongShortData(t *testing.T) {
 	}
 
 	// A fresh database hands out rowid 1 first, so a committed song would live there.
-	err = st.WithAudio(ctx, 1, func(string, io.ReadSeeker) error { return nil })
+	err = st.WithAudio(ctx, 1, func(string, []byte, io.ReadSeeker) error { return nil })
 	if !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("song 1 after failed AddSong: got err %v, want ErrNotFound", err)
 	}

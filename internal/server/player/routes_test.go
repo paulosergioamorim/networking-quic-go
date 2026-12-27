@@ -32,6 +32,44 @@ func TestAudioRange(t *testing.T) {
 	}
 }
 
+// The ETag lets a player resume or revalidate the audio it already has
+// (RFC 9110, sections 13.1.2 and 13.1.5).
+func TestAudioConditionalRequests(t *testing.T) {
+	data := []byte("ID3\x04fake mp3 bytes")
+	st, id := servertest.StoreWithSong(t, data)
+	h := servertest.WithSession(t, server.New(st))
+	get := func(header http.Header) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/songs/%d/audio", id), nil)
+		req.Header = header
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	etag := get(http.Header{}).Header().Get("ETag")
+	if !strings.HasPrefix(etag, `"`) {
+		t.Fatalf("got ETag %q, want a strong one", etag)
+	}
+
+	tests := []struct {
+		name   string
+		header http.Header
+		code   int
+		body   []byte
+	}{
+		{"cached copy is current", http.Header{"If-None-Match": {etag}}, http.StatusNotModified, nil},
+		{"resume of the same audio", http.Header{"Range": {"bytes=4-7"}, "If-Range": {etag}}, http.StatusPartialContent, data[4:8]},
+		{"resume of other audio", http.Header{"Range": {"bytes=4-7"}, "If-Range": {`"other"`}}, http.StatusOK, data},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := get(tt.header)
+			if rec.Code != tt.code || !bytes.Equal(rec.Body.Bytes(), tt.body) {
+				t.Fatalf("got %d %q, want %d %q", rec.Code, rec.Body.Bytes(), tt.code, tt.body)
+			}
+		})
+	}
+}
+
 func TestAudioNotFound(t *testing.T) {
 	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	h := servertest.WithSession(t, server.New(st))

@@ -128,13 +128,14 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 	return id, true, nil
 }
 
-// WithAudio calls fn with the audio of song id. The reader is only valid
+// WithAudio calls fn with the audio of song id and its SHA-256. The reader is only valid
 // during fn: the blob is bound to a connection held for fn's duration.
-func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, audio io.ReadSeeker) error) error {
+func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, sum []byte, audio io.ReadSeeker) error) error {
 	err := s.raw(ctx, func(c *sqlite3.Conn) error {
 		var mime string
-		found, err := queryRow(c, `SELECT mime FROM songs WHERE id = ?`,
-			func(row *sqlite3.Stmt) { mime = row.ColumnText(0) }, id)
+		var sum []byte
+		found, err := queryRow(c, `SELECT mime, sha256 FROM songs WHERE id = ?`,
+			func(row *sqlite3.Stmt) { mime, sum = row.ColumnText(0), row.ColumnBlob(1, nil) }, id)
 		if err != nil {
 			return err
 		}
@@ -147,7 +148,7 @@ func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, au
 			return err
 		}
 		defer blob.Close()
-		return fn(mime, blob)
+		return fn(mime, sum, blob)
 	})
 	if err != nil {
 		return fmt.Errorf("audio of song %d: %w", id, err)

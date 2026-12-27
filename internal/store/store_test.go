@@ -35,7 +35,7 @@ func TestReopenKeepsSongs(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 
 	var got []byte
-	err = st.WithAudio(ctx, id, func(_ string, audio io.ReadSeeker) error {
+	err = st.WithAudio(ctx, id, func(_ string, _ []byte, audio io.ReadSeeker) error {
 		got, err = io.ReadAll(audio)
 		return err
 	})
