@@ -48,7 +48,9 @@ func RenderStatus(w http.ResponseWriter, code int, name string, data any) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	buf.WriteTo(w)
+	if _, err := buf.WriteTo(w); err != nil {
+		slog.Debug("write response", "template", name, "err", err)
+	}
 }
 
 func NotFound(w http.ResponseWriter) {
