@@ -21,7 +21,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 func TestUploadedSongPlaysOverHTTP3(t *testing.T) {
@@ -90,7 +90,7 @@ func TestUploadOfNonMP3Rejected(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+			songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +121,7 @@ func TestUploadOverSizeLimitRejected(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+			songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -217,7 +217,7 @@ func TestUploadTitleAndArtist(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 
-			songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+			songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -278,7 +278,7 @@ func TestUploadOfExistingAudioReturnsTheSong(t *testing.T) {
 		}
 	}
 
-	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestUploadRecordsWhoSentTheSong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestUploadOverQuotaRejected(t *testing.T) {
 		}
 	}
 
-	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

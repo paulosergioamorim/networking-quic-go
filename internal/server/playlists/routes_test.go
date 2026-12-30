@@ -12,6 +12,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -120,7 +121,7 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Primeira", "Segunda"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +172,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	song, _, err := st.AddSong(ctx, store.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +241,7 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Primeira", "Segunda"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -298,7 +299,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}

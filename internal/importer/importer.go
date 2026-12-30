@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 )
 
@@ -27,7 +27,7 @@ type Skip struct {
 }
 
 // Dir adds every .mp3 file directly inside dir to the catalog.
-func Dir(ctx context.Context, st *store.Store, dir string) (Report, error) {
+func Dir(ctx context.Context, catalog *songs.Service, dir string) (Report, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return Report{}, fmt.Errorf("import %s: %w", dir, err)
@@ -38,7 +38,7 @@ func Dir(ctx context.Context, st *store.Store, dir string) (Report, error) {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		added, err := importFile(ctx, st, path)
+		added, err := importFile(ctx, catalog, path)
 		switch {
 		case errors.Is(err, mp3.ErrNotMP3):
 			report.Skipped = append(report.Skipped, Skip{Path: path, Err: err})
@@ -53,7 +53,7 @@ func Dir(ctx context.Context, st *store.Store, dir string) (Report, error) {
 	return report, nil
 }
 
-func importFile(ctx context.Context, st *store.Store, path string) (added bool, err error) {
+func importFile(ctx context.Context, catalog *songs.Service, path string) (added bool, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return false, err
@@ -71,6 +71,6 @@ func importFile(ctx context.Context, st *store.Store, path string) (added bool, 
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return false, err
 	}
-	_, added, err = st.AddSong(ctx, song, f, info.Size())
+	_, added, err = catalog.Add(ctx, song, f, info.Size())
 	return added, err
 }

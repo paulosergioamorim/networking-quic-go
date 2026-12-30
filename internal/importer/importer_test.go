@@ -12,6 +12,8 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -58,7 +60,7 @@ func TestDirSkipsNonMP3(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 
-	report, err := importer.Dir(ctx, st, dir)
+	report, err := importer.Dir(ctx, servertest.Songs(st), dir)
 	if err != nil {
 		t.Fatalf("Dir with a non-MP3 file: got err %v, want it skipped", err)
 	}
@@ -67,7 +69,7 @@ func TestDirSkipsNonMP3(t *testing.T) {
 		t.Fatalf("got report %+v, want 1 added and fake.mp3 skipped with ErrNotMP3", report)
 	}
 
-	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +90,7 @@ func TestDirReportsExistingSongs(t *testing.T) {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 
-	report, err := importer.Dir(ctx, st, dir)
+	report, err := importer.Dir(ctx, servertest.Songs(st), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +98,7 @@ func TestDirReportsExistingSongs(t *testing.T) {
 		t.Fatalf("got report %+v, want 1 added and 1 existing", report)
 	}
 
-	report, err = importer.Dir(ctx, st, dir)
+	report, err = importer.Dir(ctx, servertest.Songs(st), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +108,7 @@ func TestDirReportsExistingSongs(t *testing.T) {
 }
 
 // importDir imports dir into a fresh store and returns the resulting catalog.
-func importDir(t *testing.T, dir string) []store.Song {
+func importDir(t *testing.T, dir string) []songs.Song {
 	t.Helper()
 
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
@@ -116,10 +118,10 @@ func importDir(t *testing.T, dir string) []store.Song {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 
-	if _, err := importer.Dir(ctx, st, dir); err != nil {
+	if _, err := importer.Dir(ctx, servertest.Songs(st), dir); err != nil {
 		t.Fatal(err)
 	}
-	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

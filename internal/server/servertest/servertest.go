@@ -31,6 +31,7 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -76,8 +77,8 @@ func AddNumberedSongs(t testing.TB, st *store.Store, n int) []int64 {
 	t.Helper()
 	ids := make([]int64, n+1)
 	for i := n; i > 0; i-- {
-		id, _, err := st.AddSong(context.Background(),
-			store.Song{Title: fmt.Sprintf("Song %02d", i), Artist: fmt.Sprintf("Artist %02d", n-i), Mime: "audio/mpeg"},
+		id, _, err := Songs(st).Add(context.Background(),
+			songs.Song{Title: fmt.Sprintf("Song %02d", i), Artist: fmt.Sprintf("Artist %02d", n-i), Mime: "audio/mpeg"},
 			strings.NewReader(fmt.Sprintf("%02d", i)), 2)
 		if err != nil {
 			t.Fatal(err)
@@ -161,6 +162,11 @@ func Accounts(st *store.Store) *accounts.Service {
 	return accounts.NewService(st.DB(), auth.DefaultParams)
 }
 
+// Songs is the catalog in the database of st.
+func Songs(st *store.Store) *songs.Service {
+	return songs.NewService(st.DB(), store.ForgetSong)
+}
+
 func Register(h http.Handler, username, password string) *httptest.ResponseRecorder {
 	form := url.Values{"username": {username}, "password": {password}}.Encode()
 	req := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(form))
@@ -180,8 +186,8 @@ func StoreWithSong(t testing.TB, audio []byte) (*store.Store, int64) {
 	}
 	t.Cleanup(func() { st.Close() })
 
-	id, _, err := st.AddSong(context.Background(),
-		store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+	id, _, err := Songs(st).Add(context.Background(),
+		songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		bytes.NewReader(audio), int64(len(audio)))
 	if err != nil {
 		t.Fatal(err)

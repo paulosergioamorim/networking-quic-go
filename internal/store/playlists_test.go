@@ -8,8 +8,20 @@ import (
 	"testing"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
+
+// storeWithUser returns a fresh store holding one user, and that user's id.
+func storeWithUser(t *testing.T) (*store.Store, int64) {
+	t.Helper()
+	st := servertest.NewStore(t)
+	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, id
+}
 
 func TestPlaylistsListsOnlyTheOwners(t *testing.T) {
 	st, ana := storeWithUser(t)
@@ -92,7 +104,7 @@ func TestAddToPlaylistAppends(t *testing.T) {
 	}
 	addSong := func(title string) int64 {
 		t.Helper()
-		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +161,7 @@ func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	song, _, err := st.AddSong(ctx, store.Song{Title: "first", Mime: "audio/mpeg"}, strings.NewReader("first"), 5)
+	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "first", Mime: "audio/mpeg"}, strings.NewReader("first"), 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +202,7 @@ func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"a", "b", "c", "d"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,13 +244,13 @@ func TestMoveInPlaylist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var songs []int64
+	var added []int64
 	for _, title := range []string{"a", "b", "c", "d"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		songs = append(songs, song)
+		added = append(added, song)
 	}
 
 	tests := []struct {
@@ -263,7 +275,7 @@ func TestMoveInPlaylist(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, song := range songs {
+		for _, song := range added {
 			if err := st.AddToPlaylist(ctx, ana, playlist, song); err != nil {
 				t.Fatal(err)
 			}
@@ -300,7 +312,7 @@ func TestPlaylistPageStartsAfterAPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range "cab" {
-		id, _, err := st.AddSong(ctx, store.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
+		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -318,5 +330,58 @@ func TestPlaylistPageStartsAfterAPosition(t *testing.T) {
 	}
 	if _, _, err := st.PlaylistPage(ctx, ana+1, playlist, -1, 1); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("page of someone else's playlist: got err %v, want ErrNotFound", err)
+	}
+}
+
+func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
+	st, ana := storeWithUser(t)
+	ctx := context.Background()
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := map[rune]int64{}
+	for _, title := range "abc" {
+		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		added[title] = id
+	}
+	playlistOf := func(userID int64, titles string) int64 {
+		t.Helper()
+		id, err := st.CreatePlaylist(ctx, userID, titles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, title := range titles {
+			if err := st.AddToPlaylist(ctx, userID, id, added[title]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return id
+	}
+	// Repeated, adjacent and last, so closing one gap moves another occurrence.
+	anas := playlistOf(ana, "abbcb")
+	bias := playlistOf(bia, "cbc")
+
+	if err := servertest.Songs(st).Delete(ctx, added['b']); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistTitles(t, st, ana, anas); got != "ac" {
+		t.Errorf("ana's playlist: got %q, want %q", got, "ac")
+	}
+	if got := playlistTitles(t, st, bia, bias); got != "cc" {
+		t.Errorf("bia's playlist: got %q, want %q", got, "cc")
+	}
+	// Listing hides gaps; addressing the second track by position does not.
+	if err := st.RemoveFromPlaylist(ctx, ana, anas, 1); err != nil {
+		t.Errorf("remove position 1 after DeleteSong: %v", err)
+	}
+	if _, err := servertest.Songs(st).Get(ctx, added['b']); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("Song of a deleted song: got err %v, want ErrNotFound", err)
+	}
+	if err := servertest.Songs(st).Delete(ctx, added['b']); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeleteSong twice: got err %v, want ErrNotFound", err)
 	}
 }

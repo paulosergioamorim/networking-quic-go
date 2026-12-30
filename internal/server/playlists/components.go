@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
@@ -34,22 +35,22 @@ type playlistPage struct {
 
 // track is what the track-row template shows.
 type track struct {
-	store.Song
+	songs.Song
 	PlaylistID      int64
 	Position, Total int
 }
 
 // tracksAfter reads up to limit tracks after position after into page.
 func (page *playlistPage) tracksAfter(r *http.Request, st *store.Store, after, limit int) error {
-	songs, total, err := st.PlaylistPage(r.Context(), web.UserID(r), page.ID, after, limit)
+	tracks, total, err := st.PlaylistPage(r.Context(), web.UserID(r), page.ID, after, limit)
 	if err != nil {
 		return err
 	}
 	page.Total = total
-	for i, song := range songs {
+	for i, song := range tracks {
 		page.Tracks = append(page.Tracks, track{Song: song, PlaylistID: page.ID, Position: after + 1 + i, Total: total})
 	}
-	if last := after + len(songs); len(songs) > 0 && last+1 < total {
+	if last := after + len(tracks); len(tracks) > 0 && last+1 < total {
 		page.More = fmt.Sprintf("/playlists/%d/tracks?after=%d", page.ID, last)
 	}
 	return nil

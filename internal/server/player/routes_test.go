@@ -11,7 +11,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 func TestAudioRange(t *testing.T) {
@@ -154,17 +154,17 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var songs []int64
+	var added []int64
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		songs = append(songs, song)
+		added = append(added, song)
 	}
 	// Playlist order differs from catalog order: c, a, b.
 	for _, i := range []int{2, 0, 1} {
-		if err := st.AddToPlaylist(ctx, anaID, playlist, songs[i]); err != nil {
+		if err := st.AddToPlaylist(ctx, anaID, playlist, added[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -183,8 +183,8 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	second := get(ana, player+"1")
 	body := second.Body.String()
 	if second.Code != http.StatusOK ||
-		!strings.Contains(body, fmt.Sprintf(`src="/songs/%d/audio"`, songs[0])) {
-		t.Errorf("GET %s1: got %d %q, want song %d", player, second.Code, body, songs[0])
+		!strings.Contains(body, fmt.Sprintf(`src="/songs/%d/audio"`, added[0])) {
+		t.Errorf("GET %s1: got %d %q, want song %d", player, second.Code, body, added[0])
 	}
 
 	for name, rec := range map[string]*httptest.ResponseRecorder{

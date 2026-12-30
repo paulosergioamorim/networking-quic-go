@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"embed"
 	"net/http"
 
@@ -8,10 +9,10 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/catalog"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
@@ -62,6 +63,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	}
 
 	users := accounts.NewService(st.DB(), cfg.hashParams)
+	catalog := songs.NewService(st.DB(), store.ForgetSong)
 
 	public := http.NewServeMux()
 	protected := http.NewServeMux()
@@ -70,14 +72,26 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	public.Handle("/", accounts.RequireSession(users, protected))
 
 	accounts.PublicRoutes(public, users)
-	catalog.Routes(protected, st)
-	player.Routes(protected, st)
-	uploads.Routes(protected, st, cfg.maxUpload, cfg.quota)
+	songs.Routes(protected, catalog, playlistChoices(st))
+	player.Routes(protected, st, catalog)
+	uploads.Routes(protected, catalog, cfg.maxUpload, cfg.quota)
 	playlists.Routes(protected, st)
 	connections.Routes(protected)
 	accounts.Routes(protected, users)
-	admin.Routes(protected, st, users, connections.NewService(st.DB()))
+	admin.Routes(protected, users, catalog, connections.NewService(st.DB()))
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 	return public
+}
+
+// playlistChoices lends the catalog the playlists it cannot import.
+func playlistChoices(st *store.Store) songs.PlaylistsFunc {
+	return func(ctx context.Context, userID int64) ([]songs.PlaylistChoice, error) {
+		playlists, err := st.Playlists(ctx, userID)
+		var choices []songs.PlaylistChoice
+		for _, p := range playlists {
+			choices = append(choices, songs.PlaylistChoice{ID: p.ID, Name: p.Name})
+		}
+		return choices, err
+	}
 }

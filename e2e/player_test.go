@@ -9,7 +9,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 // silentWAV is real audio the browser can play and seek: 8-bit mono at 8 kHz.
@@ -36,7 +37,7 @@ func TestPlayerControls(t *testing.T) {
 	// Different content, so the second song is not taken for a copy of the first.
 	for i, title := range []string{"first", "second"} {
 		audio := silentWAV(30 + i)
-		_, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+		_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 		must(t, err)
 	}
 	must(t, goTo(page, "/"))
@@ -88,7 +89,7 @@ func TestNextButton(t *testing.T) {
 	st, page, _, _ := signedIn(t)
 	for i, title := range []string{"first", "second"} {
 		audio := silentWAV(30 + i)
-		_, _, err := st.AddSong(context.Background(), store.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+		_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 		must(t, err)
 	}
 	must(t, goTo(page, "/"))

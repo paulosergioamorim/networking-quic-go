@@ -10,13 +10,14 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 func TestUploadKeepsThePlayerPlaying(t *testing.T) {
 	st, page, _, _ := signedIn(t)
 	audio := silentWAV(30)
-	_, _, err := st.AddSong(context.Background(), store.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+	_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 	must(t, err)
 	must(t, goTo(page, "/"))
 
@@ -171,7 +172,7 @@ func TestFailedUploadCanBeCorrected(t *testing.T) {
 	must(t, title.Press("Enter"))
 	must(t, row.GetByText("Adicionada: Night Drive — Kavinsky").WaitFor())
 
-	songs, err := st.SongsPage(context.Background(), store.ByTitle, nil, 10)
+	songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
 	must(t, err)
 	if len(songs) != 1 || songs[0].Title != "Night Drive" || songs[0].Artist != "Kavinsky" {
 		t.Errorf("stored songs: got %+v, want the corrected one", songs)

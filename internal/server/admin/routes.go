@@ -2,21 +2,21 @@ package admin
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the admin pages, hidden from everyone else.
-func Routes(mux *http.ServeMux, st *store.Store, users *accounts.Service, history *connections.Service) {
+func Routes(mux *http.ServeMux, users *accounts.Service, catalog *songs.Service, history *connections.Service) {
 	admin := http.NewServeMux()
 	admin.Handle("GET /admin/stats", adminStats(users, history))
-	admin.Handle("PATCH /admin/songs/{id}", updateSong(st))
+	admin.Handle("PATCH /admin/songs/{id}", updateSong(catalog))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
 	h := requireAdmin(admin)
@@ -67,7 +67,7 @@ func adminStats(users *accounts.Service, history *connections.Service) web.Handl
 
 // updateSong changes the title and artist of a song. Only the fields present in
 // the request change.
-func updateSong(st *store.Store) web.HandlerFunc {
+func updateSong(catalog *songs.Service) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		id, err := web.PathID(r)
 		if err != nil {
@@ -81,15 +81,15 @@ func updateSong(st *store.Store) web.HandlerFunc {
 			if !r.PostForm.Has(name) {
 				return nil
 			}
-			v := strings.TrimSpace(r.PostForm.Get(name))
+			v := r.PostForm.Get(name)
 			return &v
 		}
-		title, artist := field("title"), field("artist")
-		if title != nil && *title == "" {
+		err = catalog.Update(r.Context(), id, field("title"), field("artist"))
+		if errors.Is(err, songs.ErrBlankTitle) {
 			http.Error(w, "title must not be blank", http.StatusUnprocessableEntity)
 			return nil
 		}
-		if err := st.UpdateSong(r.Context(), id, title, artist); err != nil {
+		if err != nil {
 			return err
 		}
 		w.WriteHeader(http.StatusNoContent)

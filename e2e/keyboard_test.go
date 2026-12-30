@@ -11,7 +11,8 @@ import (
 	"testing"
 
 	"github.com/mxschmitt/playwright-go"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 func TestPlaySongWithKeyboard(t *testing.T) {
@@ -21,7 +22,7 @@ func TestPlaySongWithKeyboard(t *testing.T) {
 	// be in the tab order before the row is.
 	must(t, st.DeletePlaylist(ctx, userID, playlist))
 	audio := silentWAV(30)
-	_, _, err := st.AddSong(ctx, store.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+	_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 	must(t, err)
 	must(t, goTo(page, "/"))
 
@@ -47,7 +48,7 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
 		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
 	}
@@ -88,7 +89,7 @@ func TestFocusFollowsTheMovedTrack(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
 		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
 	}
@@ -117,7 +118,7 @@ func TestFocusStaysInTheListAfterRemoving(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
 		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
 	}
@@ -245,7 +246,7 @@ func TestFieldBordersAreVisible(t *testing.T) {
 // A touch screen has no hover to reveal the button with.
 func TestPlayButtonShowsOnTouchScreens(t *testing.T) {
 	st, page, _, _ := signedIn(t)
-	_, _, err := st.AddSong(context.Background(), store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 
 	phone, err := page.Context().Browser().NewPage(playwright.BrowserNewPageOptions{

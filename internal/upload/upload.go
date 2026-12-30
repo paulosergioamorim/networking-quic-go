@@ -13,7 +13,7 @@ import (
 	"github.com/dhowden/tag"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 const (
@@ -29,26 +29,26 @@ var (
 // Inspect describes the MP3 in f: its duration, and the title and artist of its
 // tags, with the name of filename standing in for a missing title. Content that
 // is not an MP3 yields mp3.ErrNotMP3.
-func Inspect(f io.ReadSeeker, filename string) (store.Song, error) {
+func Inspect(f io.ReadSeeker, filename string) (songs.Song, error) {
 	// The content is validated before the tags are read: the tag reader fails on
 	// files shorter than an ID3v1 tag instead of reporting no tags.
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return store.Song{}, err
+		return songs.Song{}, err
 	}
 	duration, err := mp3.Duration(f)
 	if err != nil {
-		return store.Song{}, err
+		return songs.Song{}, err
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return store.Song{}, err
+		return songs.Song{}, err
 	}
-	song := store.Song{Mime: "audio/mpeg", Duration: duration}
+	song := songs.Song{Mime: "audio/mpeg", Duration: duration}
 	m, err := tag.ReadFrom(f)
 	switch {
 	case err == nil:
 		song.Title, song.Artist = m.Title(), m.Artist()
 	case !errors.Is(err, tag.ErrNoTagsFound):
-		return store.Song{}, fmt.Errorf("read tags: %w", err)
+		return songs.Song{}, fmt.Errorf("read tags: %w", err)
 	}
 	if song.Title == "" {
 		base := filepath.Base(filename)
@@ -74,9 +74,9 @@ func ValidateArtist(artist string) error {
 // Add inspects the MP3 of size bytes in f and stores it in the catalog. A title
 // or artist that is not blank takes the place of the one read from the file, and
 // userID is recorded as the uploader. Content that is not an MP3 yields
-// mp3.ErrNotMP3. As with store.AddSong, audio the catalog already holds is left
+// mp3.ErrNotMP3. As with songs.Service.Add, audio the catalog already holds is left
 // as it is: Add returns that song's id and added false.
-func Add(ctx context.Context, st *store.Store, f io.ReadSeeker, size int64, filename string, userID int64, title, artist string, opts ...store.AddOption) (id int64, added bool, err error) {
+func Add(ctx context.Context, catalog *songs.Service, f io.ReadSeeker, size int64, filename string, userID int64, title, artist string, opts ...songs.AddOption) (id int64, added bool, err error) {
 	song, err := Inspect(f, filename)
 	if err != nil {
 		return 0, false, fmt.Errorf("inspect %q: %w", filename, err)
@@ -99,5 +99,5 @@ func Add(ctx context.Context, st *store.Store, f io.ReadSeeker, size int64, file
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return 0, false, fmt.Errorf("rewind %q: %w", filename, err)
 	}
-	return st.AddSong(ctx, song, f, size, opts...)
+	return catalog.Add(ctx, song, f, size, opts...)
 }

@@ -3,7 +3,7 @@ package uploads
 import (
 	"net/http"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
@@ -14,7 +14,7 @@ type queuePage struct {
 
 // uploadResult is what upload_result.html shows.
 type uploadResult struct {
-	Song  store.Song // as the catalog holds it
+	Song  songs.Song // as the catalog holds it
 	Added bool       // false if it was there already
 }
 

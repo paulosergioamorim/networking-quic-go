@@ -1,4 +1,4 @@
-package store_test
+package songs_test
 
 import (
 	"context"
@@ -11,17 +11,32 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
+// storeWithUser returns a fresh store holding one user, and that user's id.
+func storeWithUser(t *testing.T) (*store.Store, int64) {
+	t.Helper()
+	st := servertest.NewStore(t)
+	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, id
+}
+
 func TestDuplicateDoesNotCountAgainstQuota(t *testing.T) {
 	st, userID := storeWithUser(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 	const audio = "some audio"
-	song := store.Song{Title: "t", Mime: "audio/mpeg", UploadedBy: userID}
+	song := songs.Song{Title: "t", Mime: "audio/mpeg", UploadedBy: userID}
 	add := func() (int64, bool, error) {
-		return st.AddSong(ctx, song, strings.NewReader(audio), int64(len(audio)), store.WithinQuota(int64(len(audio))))
+		return svc.Add(ctx, song, strings.NewReader(audio), int64(len(audio)), songs.WithinQuota(int64(len(audio))))
 	}
 
 	first, _, err := add()
@@ -37,6 +52,7 @@ func TestDuplicateDoesNotCountAgainstQuota(t *testing.T) {
 
 func TestConcurrentUploadsStayWithinQuota(t *testing.T) {
 	st, userID := storeWithUser(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 	const uploads = 8
 	const size = int64(len("audio 0"))
@@ -46,9 +62,9 @@ func TestConcurrentUploadsStayWithinQuota(t *testing.T) {
 	for i := range uploads {
 		go func() {
 			<-start
-			song := store.Song{Title: "t", Mime: "audio/mpeg", UploadedBy: userID}
+			song := songs.Song{Title: "t", Mime: "audio/mpeg", UploadedBy: userID}
 			audio := fmt.Sprintf("audio %d", i)
-			_, _, err := st.AddSong(ctx, song, slowReader{strings.NewReader(audio)}, size, store.WithinQuota(size))
+			_, _, err := svc.Add(ctx, song, slowReader{strings.NewReader(audio)}, size, songs.WithinQuota(size))
 			errs <- err
 		}()
 	}
@@ -59,7 +75,7 @@ func TestConcurrentUploadsStayWithinQuota(t *testing.T) {
 		switch err := <-errs; {
 		case err == nil:
 			added++
-		case errors.Is(err, store.ErrQuotaExceeded):
+		case errors.Is(err, songs.ErrQuotaExceeded):
 			rejected++
 		default:
 			t.Fatal(err)
@@ -80,12 +96,13 @@ func (s slowReader) Read(p []byte) (int, error) {
 
 func TestSongsPageWalksTheCatalogInOrder(t *testing.T) {
 	st, _ := storeWithUser(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 	// Ties in title, in artist and in both, and mixed case.
 	for i, s := range []struct{ title, artist string }{
 		{"beta", "Zed"}, {"Alpha", "yan"}, {"alpha", "Xiu"}, {"gamma", "yan"}, {"gamma", "yan"}, {"delta", ""},
 	} {
-		_, _, err := st.AddSong(ctx, store.Song{Title: s.title, Artist: s.artist, Mime: "audio/mpeg"}, strings.NewReader(strconv.Itoa(i)), 1)
+		_, _, err := svc.Add(ctx, songs.Song{Title: s.title, Artist: s.artist, Mime: "audio/mpeg"}, strings.NewReader(strconv.Itoa(i)), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,18 +110,18 @@ func TestSongsPageWalksTheCatalogInOrder(t *testing.T) {
 
 	tests := []struct {
 		name string
-		sort store.Sort
+		sort songs.Sort
 		want string // ids, in order
 	}{
-		{"by title, then insertion", store.ByTitle, "2 3 1 6 4 5"},
-		{"by artist, then title", store.ByArtist, "6 3 2 4 5 1"},
+		{"by title, then insertion", songs.ByTitle, "2 3 1 6 4 5"},
+		{"by artist, then title", songs.ByArtist, "6 3 2 4 5 1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []string
-			var after *store.Song
+			var after *songs.Song
 			for {
-				page, err := st.SongsPage(ctx, tt.sort, after, 2)
+				page, err := svc.Page(ctx, tt.sort, after, 2)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -123,45 +140,25 @@ func TestSongsPageWalksTheCatalogInOrder(t *testing.T) {
 	}
 }
 
-func TestParseSortFallsBackToTitle(t *testing.T) {
-	tests := []struct {
-		name string
-		want store.Sort
-	}{
-		{"title", store.ByTitle},
-		{"artist", store.ByArtist},
-		{"", store.ByTitle},
-		{"duration", store.ByTitle},
-	}
-	for _, tt := range tests {
-		if got := store.ParseSort(tt.name); got != tt.want {
-			t.Errorf("ParseSort(%q): got %q, want %q", tt.name, got, tt.want)
-		}
-	}
-}
-
 func TestAddSongDedupesByContent(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := servertest.NewStore(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 	data := "ID3\x04fake mp3 bytes"
 
-	first, added, err := st.AddSong(ctx, store.Song{Title: "first", Mime: "audio/mpeg"},
+	first, added, err := svc.Add(ctx, songs.Song{Title: "first", Mime: "audio/mpeg"},
 		strings.NewReader(data), int64(len(data)))
 	if err != nil || !added {
 		t.Fatalf("first AddSong: got added %v, err %v; want added", added, err)
 	}
-	again, added, err := st.AddSong(ctx, store.Song{Title: "again", Mime: "audio/mpeg"},
+	again, added, err := svc.Add(ctx, songs.Song{Title: "again", Mime: "audio/mpeg"},
 		strings.NewReader(data), int64(len(data)))
 	if err != nil || added || again != first {
 		t.Fatalf("AddSong with the same audio: got id %d, added %v, err %v; want id %d, not added",
 			again, added, err, first)
 	}
 
-	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
+	songs, err := svc.Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,82 +168,27 @@ func TestAddSongDedupesByContent(t *testing.T) {
 }
 
 func TestAddSongShortData(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := servertest.NewStore(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 
 	data := "only 10 b."
-	_, _, err = st.AddSong(ctx, store.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+	_, _, err := svc.Add(ctx, songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		strings.NewReader(data), int64(len(data))+5)
 	if err == nil {
 		t.Fatal("AddSong with fewer bytes than size: got nil error")
 	}
 
 	// A fresh database hands out rowid 1 first, so a committed song would live there.
-	err = st.WithAudio(ctx, 1, func(string, []byte, io.ReadSeeker) error { return nil })
-	if !errors.Is(err, store.ErrNotFound) {
+	err = svc.WithAudio(ctx, 1, func(string, []byte, io.ReadSeeker) error { return nil })
+	if !errors.Is(err, apperr.ErrNotFound) {
 		t.Fatalf("song 1 after failed AddSong: got err %v, want ErrNotFound", err)
-	}
-}
-
-func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
-	st, ana := storeWithUser(t)
-	ctx := context.Background()
-	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
-	if err != nil {
-		t.Fatal(err)
-	}
-	songs := map[rune]int64{}
-	for _, title := range "abc" {
-		id, _, err := st.AddSong(ctx, store.Song{Title: string(title), Mime: "audio/mpeg"}, strings.NewReader(string(title)), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		songs[title] = id
-	}
-	playlistOf := func(userID int64, titles string) int64 {
-		t.Helper()
-		id, err := st.CreatePlaylist(ctx, userID, titles)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, title := range titles {
-			if err := st.AddToPlaylist(ctx, userID, id, songs[title]); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return id
-	}
-	// Repeated, adjacent and last, so closing one gap moves another occurrence.
-	anas := playlistOf(ana, "abbcb")
-	bias := playlistOf(bia, "cbc")
-
-	if err := st.DeleteSong(ctx, songs['b']); err != nil {
-		t.Fatal(err)
-	}
-	if got := playlistTitles(t, st, ana, anas); got != "ac" {
-		t.Errorf("ana's playlist: got %q, want %q", got, "ac")
-	}
-	if got := playlistTitles(t, st, bia, bias); got != "cc" {
-		t.Errorf("bia's playlist: got %q, want %q", got, "cc")
-	}
-	// Listing hides gaps; addressing the second track by position does not.
-	if err := st.RemoveFromPlaylist(ctx, ana, anas, 1); err != nil {
-		t.Errorf("remove position 1 after DeleteSong: %v", err)
-	}
-	if _, err := st.Song(ctx, songs['b']); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("Song of a deleted song: got err %v, want ErrNotFound", err)
-	}
-	if err := st.DeleteSong(ctx, songs['b']); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("DeleteSong twice: got err %v, want ErrNotFound", err)
 	}
 }
 
 func TestDeleteSongOnlyByItsUploader(t *testing.T) {
 	st, ana := storeWithUser(t)
+	svc := servertest.Songs(st)
 	ctx := context.Background()
 	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
@@ -265,18 +207,55 @@ func TestDeleteSongOnlyByItsUploader(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			id, _, err := st.AddSong(ctx, store.Song{Title: tt.name, Mime: "audio/mpeg", UploadedBy: tt.uploadedBy}, strings.NewReader(tt.audio), 1)
+			id, _, err := svc.Add(ctx, songs.Song{Title: tt.name, Mime: "audio/mpeg", UploadedBy: tt.uploadedBy}, strings.NewReader(tt.audio), 1)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			err = st.DeleteSong(ctx, id, store.UploadedBy(ana))
-			if tt.deleted != (err == nil) || !tt.deleted && !errors.Is(err, store.ErrNotFound) {
+			err = svc.Delete(ctx, id, songs.UploadedBy(ana))
+			if tt.deleted != (err == nil) || !tt.deleted && !errors.Is(err, apperr.ErrNotFound) {
 				t.Fatalf("DeleteSong: got err %v, want deleted %t", err, tt.deleted)
 			}
-			if _, err := st.Song(ctx, id); errors.Is(err, store.ErrNotFound) != tt.deleted {
+			if _, err := svc.Get(ctx, id); errors.Is(err, apperr.ErrNotFound) != tt.deleted {
 				t.Fatalf("Song afterwards: got err %v, want deleted %t", err, tt.deleted)
 			}
 		})
+	}
+}
+
+func TestReopenKeepsSongs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	ctx := context.Background()
+	want := "ID3\x04fake mp3 bytes"
+
+	db, err := database.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := songs.NewService(db, store.ForgetSong).Add(ctx, songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+		strings.NewReader(want), int64(len(want)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err = database.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	var got []byte
+	err = songs.NewService(db, store.ForgetSong).WithAudio(ctx, id, func(_ string, _ []byte, audio io.ReadSeeker) error {
+		got, err = io.ReadAll(audio)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("audio after reopen: got %q, want %q", got, want)
 	}
 }

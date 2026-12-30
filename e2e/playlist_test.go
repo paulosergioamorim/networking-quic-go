@@ -20,6 +20,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -27,7 +28,7 @@ func TestDragTrack(t *testing.T) {
 	ctx := context.Background()
 	st, page, userID, playlist := signedIn(t)
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +97,7 @@ func TestDragTrack(t *testing.T) {
 func TestAddToPlaylistFromPopup(t *testing.T) {
 	ctx := context.Background()
 	st, page, userID, playlist := signedIn(t)
-	_, _, err := st.AddSong(ctx, store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 	must(t, goTo(page, "/"))
 	popup := page.GetByRole("dialog", playwright.PageGetByRoleOptions{Name: "Playlists para a"})
@@ -158,7 +159,7 @@ func openNewPlaylist(t *testing.T, page playwright.Page) {
 func TestHoverDoesNotShiftTheTracks(t *testing.T) {
 	ctx := context.Background()
 	st, page, userID, playlist := signedIn(t)
-	song, _, err := st.AddSong(ctx, store.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 	must(t, st.AddToPlaylist(ctx, userID, playlist, song))
 
@@ -290,7 +291,7 @@ func TestAdminEditsCatalog(t *testing.T) {
 	st, page, _, _ := signedIn(t)
 	ctx := context.Background()
 	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
-	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 	must(t, goTo(page, "/"))
 	title := page.Locator(`.tracks [name=title]`)
@@ -312,7 +313,7 @@ func TestAdminEditsCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: fields never showed %q by %q: %v", step, wantTitle, wantArtist, err)
 		}
-		song, err := st.Song(ctx, id)
+		song, err := servertest.Songs(st).Get(ctx, id)
 		must(t, err)
 		if song.Title != wantTitle || song.Artist != wantArtist {
 			t.Fatalf("%s: stored %q by %q, want %q by %q", step, song.Title, song.Artist, wantTitle, wantArtist)
@@ -341,7 +342,7 @@ func TestPlaylistPlaysInSequence(t *testing.T) {
 	ctx := context.Background()
 	var ids []int64
 	for _, title := range []string{"a", "b", "c"} {
-		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
 		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
 		ids = append(ids, id)
@@ -387,7 +388,7 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b"} {
-		id, _, err := st.AddSong(ctx, store.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
 		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
 	}

@@ -1,4 +1,4 @@
-package catalog_test
+package songs_test
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -23,14 +24,14 @@ func TestCatalogListsSongs(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	songs := []store.Song{
+	want := []songs.Song{
 		{Title: "First Song", Artist: "Some Band", Duration: 3*time.Minute + 25*time.Second + 400*time.Millisecond},
 		{Title: "<b>Bold</b> & Co", Artist: "Other", Duration: 61 * time.Second},
 	}
-	for i, song := range songs {
+	for i, song := range want {
 		song.Mime = "audio/mpeg"
 		audio := fmt.Sprintf("audio %d", i) // distinct, or the store would deduplicate them
-		if _, _, err := st.AddSong(context.Background(), song, strings.NewReader(audio), int64(len(audio))); err != nil {
+		if _, _, err := servertest.Songs(st).Add(context.Background(), song, strings.NewReader(audio), int64(len(audio))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,12 +64,12 @@ func TestDeleteSong(t *testing.T) {
 	req.Header.Set("Content-Type", contentType)
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	ctx := context.Background()
-	songs, err := st.SongsPage(ctx, store.ByTitle, nil, 10)
+	listed, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mine := songs[0].ID
-	imported, _, err := st.AddSong(ctx, store.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
+	mine := listed[0].ID
+	imported, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,14 +9,14 @@ import (
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the upload of songs.
-func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
-	mux.Handle("POST /songs", uploadSong(st, maxSize, quota))
+func Routes(mux *http.ServeMux, catalog *songs.Service, maxSize, quota int64) {
+	mux.Handle("POST /songs", uploadSong(catalog, maxSize, quota))
 	mux.HandleFunc("GET /uploads", uploadQueue)
 }
 
@@ -24,7 +24,7 @@ func uploadQueue(w http.ResponseWriter, r *http.Request) {
 	views.Render(w, "uploads.html", queuePage{Nav: web.SidebarFor(r, "uploads")})
 }
 
-func uploadSong(st *store.Store, maxSize, quota int64) web.HandlerFunc {
+func uploadSong(catalog *songs.Service, maxSize, quota int64) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 		form, err := r.MultipartReader()
@@ -32,7 +32,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) web.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return nil
 		}
-		result, err := addUpload(r.Context(), st, web.UserID(r), quota, form)
+		result, err := addUpload(r.Context(), catalog, web.UserID(r), quota, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -41,7 +41,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) web.HandlerFunc {
 			uploadError(w, http.StatusRequestEntityTooLarge, "Arquivo grande demais.")
 		case errors.Is(err, multipart.ErrMessageTooLarge):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Formulário grande demais.")
-		case errors.Is(err, store.ErrQuotaExceeded):
+		case errors.Is(err, songs.ErrQuotaExceeded):
 			uploadError(w, http.StatusRequestEntityTooLarge, "Sua cota de armazenamento está cheia.")
 		case errors.Is(err, errNoFile):
 			uploadError(w, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
@@ -62,7 +62,7 @@ var errNoFile = errors.New("no file in the form")
 
 // addUpload reads the whole form before adding the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, st *store.Store, userID, quota int64, reader *multipart.Reader) (uploadResult, error) {
+func addUpload(ctx context.Context, catalog *songs.Service, userID, quota int64, reader *multipart.Reader) (uploadResult, error) {
 	// With no memory for files, ReadForm writes each one to a temporary file.
 	form, err := reader.ReadForm(0)
 	if err != nil {
@@ -92,11 +92,11 @@ func addUpload(ctx context.Context, st *store.Store, userID, quota int64, reader
 		}
 		return ""
 	}
-	id, added, err := upload.Add(ctx, st, file, files[0].Size, files[0].Filename, userID,
-		value("title"), value("artist"), store.WithinQuota(quota))
+	id, added, err := upload.Add(ctx, catalog, file, files[0].Size, files[0].Filename, userID,
+		value("title"), value("artist"), songs.WithinQuota(quota))
 	if err != nil {
 		return uploadResult{}, err
 	}
-	song, err := st.Song(ctx, id)
+	song, err := catalog.Get(ctx, id)
 	return uploadResult{Song: song, Added: added}, err
 }

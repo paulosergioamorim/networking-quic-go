@@ -9,6 +9,7 @@ import (
 	"github.com/ncruces/go-sqlite3"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/database"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 type Playlist struct {
@@ -106,7 +107,7 @@ func (s *Store) AddToPlaylist(ctx context.Context, userID, playlistID, songID in
 // PlaylistPage lists up to limit tracks of playlist playlistID of userID that
 // come after position after (-1 for the first ones), and how many tracks it has.
 // It returns ErrNotFound if the playlist is not the user's.
-func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, after, limit int) ([]Song, int, error) {
+func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, after, limit int) ([]songs.Song, int, error) {
 	// An empty playlist and someone else's both yield no rows below. MAX reads
 	// the end of the primary key: positions are contiguous.
 	var found bool
@@ -121,14 +122,14 @@ func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, afte
 	if !found {
 		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, ErrNotFound)
 	}
-	songs, err := s.querySongs(ctx, `
+	tracks, err := songs.Query(ctx, s.db, `
 		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime, COALESCE(s.uploaded_by, 0)
 		FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
 		WHERE ps.playlist_id = ? AND ps.position > ? ORDER BY ps.position LIMIT ?`, playlistID, after, limit)
 	if err != nil {
 		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, err)
 	}
-	return songs, total, nil
+	return tracks, total, nil
 }
 
 // DeletePlaylist removes playlist id of userID and its tracks, or returns ErrNotFound.
@@ -191,6 +192,27 @@ func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, fr
 		return fmt.Errorf("move track %d to %d in playlist %d: %w", from, to, playlistID, err)
 	}
 	return nil
+}
+
+// ForgetSong removes song songID from every playlist. It is a songs.ForgetFunc.
+func ForgetSong(c *sqlite3.Conn, songID int64) error {
+	// A cascade would leave holes in the positions, so tracks are removed one
+	// at a time. Each removal shifts the rest, hence the fresh lookup.
+	for {
+		var playlistID int64
+		var position int
+		found, err := database.QueryRow(c, `SELECT playlist_id, position FROM playlist_songs WHERE song_id = ? LIMIT 1`,
+			func(row *sqlite3.Stmt) { playlistID, position = row.ColumnInt64(0), row.ColumnInt(1) }, songID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return nil
+		}
+		if err := removeTrack(c, playlistID, position); err != nil {
+			return err
+		}
+	}
 }
 
 // removeTrack deletes the track at position, which must exist, and closes the gap.

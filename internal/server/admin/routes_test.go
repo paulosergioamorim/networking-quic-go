@@ -14,7 +14,7 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
 func TestAdminUpdatesSong(t *testing.T) {
@@ -26,7 +26,7 @@ func TestAdminUpdatesSong(t *testing.T) {
 	if err := servertest.Accounts(st).SetAdmin(ctx, "ana", true); err != nil {
 		t.Fatal(err)
 	}
-	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAdminUpdatesSong(t *testing.T) {
 		if rec.Code != step.wantCode {
 			t.Errorf("%s: got %d, want %d", step.name, rec.Code, step.wantCode)
 		}
-		song, err := st.Song(ctx, id)
+		song, err := servertest.Songs(st).Get(ctx, id)
 		if err != nil || song.Title != step.wantTitle || song.Artist != step.wantArtist {
 			t.Errorf("%s: stored %q by %q, err %v; want %q by %q", step.name, song.Title, song.Artist, err, step.wantTitle, step.wantArtist)
 		}
@@ -72,7 +72,7 @@ func TestCatalogEditingOfferedToAdminsOnly(t *testing.T) {
 	h := server.New(st)
 	user := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()[0]
 	ctx := context.Background()
-	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "faixa01", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
