@@ -1,7 +1,6 @@
 package playlists
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -66,29 +65,24 @@ func shownTracks(r *http.Request, position int) int {
 }
 
 // renderPlaylist answers with the whole page, holding the first limit tracks.
-func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64, limit, code int, formError string) {
+func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64, limit, code int, formError string) error {
 	playlist, err := st.Playlist(r.Context(), web.UserID(r), id)
-	page := playlistPage{ID: id, Name: playlist.Name, Error: formError}
-	if err == nil {
-		err = page.tracksAfter(r, st, -1, limit)
-	}
-	if errors.Is(err, store.ErrNotFound) {
-		web.NotFound(w)
-		return
-	}
 	if err != nil {
-		web.ServerError(w, "show playlist", err)
-		return
+		return err
 	}
-	page.Nav = web.SidebarFor(r, "playlists")
+	page := playlistPage{Nav: web.SidebarFor(r, "playlists"), ID: id, Name: playlist.Name, Error: formError}
+	if err := page.tracksAfter(r, st, -1, limit); err != nil {
+		return err
+	}
 	views.RenderStatus(w, code, "playlist.html", page)
+	return nil
 }
 
-func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, code int, formError string) {
+func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, code int, formError string) error {
 	playlists, err := st.Playlists(r.Context(), web.UserID(r))
 	if err != nil {
-		web.ServerError(w, "list playlists", err)
-		return
+		return err
 	}
 	views.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: web.SidebarFor(r, "playlists"), Playlists: playlists, Error: formError})
+	return nil
 }

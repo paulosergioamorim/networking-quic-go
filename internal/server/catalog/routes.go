@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -10,48 +9,42 @@ import (
 
 // Routes registers the catalog page, its further rows and the removal of songs.
 func Routes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("GET /{$}", catalog(st, "catalog.html"))
-	mux.HandleFunc("GET /songs", catalog(st, "catalog_rows"))
-	mux.HandleFunc("DELETE /songs/{id}", removeSong(st))
+	mux.Handle("GET /{$}", catalog(st, "catalog.html"))
+	mux.Handle("GET /songs", catalog(st, "catalog_rows"))
+	mux.Handle("DELETE /songs/{id}", removeSong(st))
 }
 
-func catalog(st *store.Store, template string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func catalog(st *store.Store, template string) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		page, err := load(r, st)
 		if err != nil {
-			web.ServerError(w, "catalog", err)
-			return
+			return err
 		}
 		// The first rows replace the list, so the count goes along.
 		views.Render(w, template, struct {
 			Page
 			First bool
 		}{page, cursor(r) == nil})
+		return nil
 	}
 }
 
 // removeSong removes a song at the request of who uploaded it. htmx removes its
 // row, and the answer brings the new count. To anyone else the song is not found.
-func removeSong(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := web.PathID(r)
-		if !ok {
-			web.NotFound(w)
-			return
-		}
-		err := st.DeleteSong(r.Context(), id, store.UploadedBy(web.UserID(r)))
-		if errors.Is(err, store.ErrNotFound) {
-			web.NotFound(w)
-			return
-		}
-		var total int
-		if err == nil {
-			total, err = st.CountSongs(r.Context())
-		}
+func removeSong(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := web.PathID(r)
 		if err != nil {
-			web.ServerError(w, "delete song", err)
-			return
+			return err
+		}
+		if err := st.DeleteSong(r.Context(), id, store.UploadedBy(web.UserID(r))); err != nil {
+			return err
+		}
+		total, err := st.CountSongs(r.Context())
+		if err != nil {
+			return err
 		}
 		views.Render(w, "song-count-oob", total)
+		return nil
 	}
 }

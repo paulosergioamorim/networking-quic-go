@@ -47,7 +47,8 @@ de conexão (RTT, perdas).
 | `internal/server` | Montagem das rotas, estáticos e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
 | `internal/server/{admin,auth,catalog,player,playlists,stats,upload}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
 | `internal/server/tracking` | Conexões QUIC ativas e amostragem periódica |
-| `internal/web` | Templates comuns, renderização, sidebar e usuário da requisição |
+| `internal/web` | Templates comuns, renderização, sidebar, usuário da requisição e resposta aos erros dos handlers |
+| `internal/apperr` | Erros comuns às funcionalidades (`ErrNotFound`) |
 | `internal/database` | SQLite: abertura, schema, transações e acesso de baixo nível para blob I/O |
 | `internal/store` | Consultas: `AddSong`, `SongsPage` e `WithAudio` (blob I/O) |
 | `internal/importer` | Importa um diretório de MP3: tags ID3, duração e deduplicação |

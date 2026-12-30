@@ -32,7 +32,7 @@ func newAttemptLimiter() *attemptLimiter {
 
 // limit passes to h the requests within the limit, and answers the rest with
 // the denied page.
-func (l *attemptLimiter) limit(h http.HandlerFunc, denied loginPage) http.HandlerFunc {
+func (l *attemptLimiter) limit(h http.Handler, denied loginPage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now()
 		// IP first: a client already over its limit must not use up the username's.
@@ -40,7 +40,7 @@ func (l *attemptLimiter) limit(h http.HandlerFunc, denied loginPage) http.Handle
 			views.RenderStatus(w, http.StatusTooManyRequests, "login.html", denied)
 			return
 		}
-		h(w, r)
+		h.ServeHTTP(w, r)
 	}
 }
 
@@ -55,7 +55,7 @@ func clientIP(r *http.Request) string {
 // RequireSession lets through requests carrying a live session cookie and
 // sends the rest to the login page.
 func RequireSession(st *store.Store, h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return web.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
 		var user store.User
 		c, err := r.Cookie(sessionCookie)
 		if err == nil {
@@ -66,18 +66,18 @@ func RequireSession(st *store.Store, h http.Handler) http.Handler {
 				// The XHR would follow a 303 itself; htmx has to move the window.
 				w.Header().Set("HX-Redirect", "/login")
 				w.WriteHeader(http.StatusUnauthorized)
-				return
+				return nil
 			}
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
-			return
+			return nil
 		}
 		if err != nil {
-			web.ServerError(w, "session", err)
-			return
+			return err
 		}
 		if t := tracking.RequestConn(r); t != nil {
 			t.UserID.Store(user.ID)
 		}
 		h.ServeHTTP(w, r.WithContext(web.WithUser(r.Context(), web.User{ID: user.ID, Admin: user.Admin})))
+		return nil
 	})
 }

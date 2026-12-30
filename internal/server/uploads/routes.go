@@ -16,7 +16,7 @@ import (
 
 // Routes registers the upload of songs.
 func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
-	mux.HandleFunc("POST /songs", uploadSong(st, maxSize, quota))
+	mux.Handle("POST /songs", uploadSong(st, maxSize, quota))
 	mux.HandleFunc("GET /uploads", uploadQueue)
 }
 
@@ -24,13 +24,13 @@ func uploadQueue(w http.ResponseWriter, r *http.Request) {
 	views.Render(w, "uploads.html", queuePage{Nav: web.SidebarFor(r, "uploads")})
 }
 
-func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func uploadSong(st *store.Store, maxSize, quota int64) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 		form, err := r.MultipartReader()
 		if err != nil {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
-			return
+			return nil
 		}
 		result, err := addUpload(r.Context(), st, web.UserID(r), quota, form)
 		var tooLarge *http.MaxBytesError
@@ -52,8 +52,9 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 		case errors.Is(err, upload.ErrArtistTooLong):
 			uploadError(w, http.StatusUnprocessableEntity, "Nome do artista grande demais.")
 		default:
-			web.ServerError(w, "upload", err)
+			return err
 		}
+		return nil
 	}
 }
 

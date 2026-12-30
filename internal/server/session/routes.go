@@ -33,84 +33,79 @@ func Routes(mux *http.ServeMux, st *store.Store, params auth.Params) {
 	})
 	attempts := newAttemptLimiter()
 	const tooMany = "Muitas tentativas. Aguarde um minuto."
-	mux.HandleFunc("POST /register", attempts.limit(register(st, hasher), loginPage{RegisterError: tooMany}))
-	mux.HandleFunc("POST /login", attempts.limit(login(st, hasher), loginPage{LoginError: tooMany}))
+	mux.Handle("POST /register", attempts.limit(register(st, hasher), loginPage{RegisterError: tooMany}))
+	mux.Handle("POST /login", attempts.limit(login(st, hasher), loginPage{LoginError: tooMany}))
 }
 
 // SessionRoutes registers what needs a session.
 func SessionRoutes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("POST /logout", logout(st))
+	mux.Handle("POST /logout", logout(st))
 }
 
-func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func register(st *store.Store, hasher *auth.Hasher) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		password := r.PostFormValue("password")
 		if utf8.RuneCountInString(password) < minPasswordLength {
 			views.RenderStatus(w, http.StatusUnprocessableEntity, "login.html", loginPage{
 				RegisterError: fmt.Sprintf("A senha precisa de pelo menos %d caracteres.", minPasswordLength),
 			})
-			return
+			return nil
 		}
 		hash, err := hasher.Hash(r.Context(), password)
 		if err != nil {
-			web.ServerError(w, "register", err)
-			return
+			return err
 		}
 		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
 		if errors.Is(err, store.ErrUsernameTaken) {
 			views.RenderStatus(w, http.StatusConflict, "login.html", loginPage{RegisterError: "Esse usuário já existe."})
-			return
+			return nil
 		}
 		if err != nil {
-			web.ServerError(w, "register", err)
-			return
+			return err
 		}
-		startSession(w, r, st, id)
+		return startSession(w, r, st, id)
 	}
 }
 
-func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func login(st *store.Store, hasher *auth.Hasher) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		id, hash, err := st.PasswordHash(r.Context(), r.PostFormValue("username"))
 		if errors.Is(err, store.ErrNotFound) {
 			if err := hasher.VerifyMissing(r.Context(), r.PostFormValue("password")); err != nil {
-				web.ServerError(w, "login", err)
-				return
+				return err
 			}
 			rejectLogin(w)
-			return
+			return nil
 		}
 		if err != nil {
-			web.ServerError(w, "login", err)
-			return
+			return err
 		}
 		ok, err := hasher.Verify(r.Context(), r.PostFormValue("password"), hash)
 		if err != nil {
-			web.ServerError(w, "login", err)
-			return
+			return err
 		}
 		if !ok {
 			rejectLogin(w)
-			return
+			return nil
 		}
 		rehash(r.Context(), st, hasher, id, r.PostFormValue("password"), hash)
-		startSession(w, r, st, id)
+		return startSession(w, r, st, id)
 	}
 }
 
-func logout(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func logout(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		// RequireSession has already found the cookie.
 		c, err := r.Cookie(sessionCookie)
 		if err == nil {
 			err = st.DeleteSession(r.Context(), c.Value)
 		}
 		if err != nil {
-			web.ServerError(w, "logout", err)
-			return
+			return err
 		}
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return nil
 	}
 }
 
@@ -136,11 +131,10 @@ func rehash(ctx context.Context, st *store.Store, hasher *auth.Hasher, userID in
 
 // startSession logs userID in: it opens a session, sets its cookie and
 // redirects to the catalog.
-func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userID int64) {
+func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userID int64) error {
 	token, err := st.CreateSession(r.Context(), userID, sessionTTL)
 	if err != nil {
-		web.ServerError(w, "start session", err)
-		return
+		return err
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
@@ -152,4 +146,5 @@ func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userI
 		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+	return nil
 }

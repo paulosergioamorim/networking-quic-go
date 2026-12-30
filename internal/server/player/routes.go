@@ -1,7 +1,6 @@
 package player
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,15 +13,15 @@ import (
 // Routes registers what playing needs, whether the song was picked in
 // the catalog or in a playlist.
 func Routes(mux *http.ServeMux, st *store.Store) {
-	mux.HandleFunc("GET /player", player(st))
-	mux.HandleFunc("GET /songs/{id}/audio", audio(st))
+	mux.Handle("GET /player", player(st))
+	mux.Handle("GET /songs/{id}/audio", audio(st))
 }
 
 // player answers ?song={id} with that song of the catalog, and
 // ?playlist={id}&position={n} with the track at that position. Either asks for
 // the following one when it ends, unless it is the last.
-func player(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func player(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		var data playerData
 		var err error
 		if r.URL.Query().Has("playlist") {
@@ -30,38 +29,26 @@ func player(st *store.Store) http.HandlerFunc {
 		} else {
 			data, err = catalogSong(r, st)
 		}
-		if errors.Is(err, store.ErrNotFound) {
-			web.NotFound(w)
-			return
-		}
 		if err != nil {
-			web.ServerError(w, "player", err)
-			return
+			return err
 		}
 		views.Render(w, "player.html", data)
+		return nil
 	}
 }
 
-func audio(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := web.PathID(r)
-		if !ok {
-			web.NotFound(w)
-			return
+func audio(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := web.PathID(r)
+		if err != nil {
+			return err
 		}
-		err := st.WithAudio(r.Context(), id, func(mime string, sum []byte, audio io.ReadSeeker) error {
+		return st.WithAudio(r.Context(), id, func(mime string, sum []byte, audio io.ReadSeeker) error {
 			w.Header().Set("Content-Type", mime)
 			// From the content, not the id, which SQLite may give to another song.
 			w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sum))
 			http.ServeContent(w, r, "", time.Time{}, audio)
 			return nil
 		})
-		if errors.Is(err, store.ErrNotFound) {
-			web.NotFound(w)
-			return
-		}
-		if err != nil {
-			web.ServerError(w, "serve audio", err)
-		}
 	}
 }

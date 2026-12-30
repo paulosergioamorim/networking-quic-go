@@ -2,7 +2,6 @@ package admin
 
 import (
 	"cmp"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,8 +14,8 @@ import (
 // Routes registers the admin pages, hidden from everyone else.
 func Routes(mux *http.ServeMux, st *store.Store) {
 	admin := http.NewServeMux()
-	admin.HandleFunc("GET /admin/stats", adminStats(st))
-	admin.HandleFunc("PATCH /admin/songs/{id}", updateSong(st))
+	admin.Handle("GET /admin/stats", adminStats(st))
+	admin.Handle("PATCH /admin/songs/{id}", updateSong(st))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
 	h := requireAdmin(admin)
@@ -25,8 +24,8 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 	mux.Handle("/admin", h)
 }
 
-func adminStats(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func adminStats(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		names := map[int64]string{0: ""} // no user yet
 		username := func(id int64) (string, error) {
 			if name, ok := names[id]; ok {
@@ -41,8 +40,7 @@ func adminStats(st *store.Store) http.HandlerFunc {
 			row := connRow{Addr: t.Conn.RemoteAddr().String(), Stats: t.Conn.ConnectionStats()}
 			var err error
 			if row.User, err = username(t.UserID.Load()); err != nil {
-				web.ServerError(w, "admin stats", err)
-				return
+				return err
 			}
 			rows = append(rows, row)
 		}
@@ -51,34 +49,32 @@ func adminStats(st *store.Store) http.HandlerFunc {
 		})
 		samples, err := st.ConnSamples(r.Context(), historySize)
 		if err != nil {
-			web.ServerError(w, "admin stats", err)
-			return
+			return err
 		}
 		var history []sampleRow
 		for _, s := range samples {
 			name, err := username(s.UserID)
 			if err != nil {
-				web.ServerError(w, "admin stats", err)
-				return
+				return err
 			}
 			history = append(history, sampleRow{User: name, Conn: s.ConnID[:min(8, len(s.ConnID))], ConnSample: s})
 		}
 		views.Render(w, "admin_stats.html", adminStatsPage{Nav: web.SidebarFor(r, "admin_stats"), Conns: rows, History: history})
+		return nil
 	}
 }
 
 // updateSong changes the title and artist of a song. Only the fields present in
 // the request change.
-func updateSong(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := web.PathID(r)
-		if !ok {
-			web.NotFound(w)
-			return
+func updateSong(st *store.Store) web.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := web.PathID(r)
+		if err != nil {
+			return err
 		}
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "malformed form", http.StatusBadRequest)
-			return
+			return nil
 		}
 		field := func(name string) *string {
 			if !r.PostForm.Has(name) {
@@ -90,17 +86,12 @@ func updateSong(st *store.Store) http.HandlerFunc {
 		title, artist := field("title"), field("artist")
 		if title != nil && *title == "" {
 			http.Error(w, "title must not be blank", http.StatusUnprocessableEntity)
-			return
+			return nil
 		}
-		err := st.UpdateSong(r.Context(), id, title, artist)
-		if errors.Is(err, store.ErrNotFound) {
-			web.NotFound(w)
-			return
-		}
-		if err != nil {
-			web.ServerError(w, "update song", err)
-			return
+		if err := st.UpdateSong(r.Context(), id, title, artist); err != nil {
+			return err
 		}
 		w.WriteHeader(http.StatusNoContent)
+		return nil
 	}
 }

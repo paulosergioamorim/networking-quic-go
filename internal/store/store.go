@@ -3,11 +3,12 @@ package store
 import (
 	"errors"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
 	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 )
 
 var (
-	ErrNotFound      = errors.New("not found")
+	ErrNotFound      = apperr.ErrNotFound
 	ErrUsernameTaken = errors.New("username taken")
 )
 

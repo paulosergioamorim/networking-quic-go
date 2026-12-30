@@ -54,7 +54,8 @@ func (v Views) Render(w http.ResponseWriter, name string, data any) {
 func (v Views) RenderStatus(w http.ResponseWriter, code int, name string, data any) {
 	var buf bytes.Buffer
 	if err := v.templates.ExecuteTemplate(&buf, name, data); err != nil {
-		ServerError(w, "render "+name, err)
+		slog.Error("render", "template", name, "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -66,11 +67,6 @@ func (v Views) RenderStatus(w http.ResponseWriter, code int, name string, data a
 
 func NotFound(w http.ResponseWriter) {
 	common.RenderStatus(w, http.StatusNotFound, "notfound.html", nil)
-}
-
-func ServerError(w http.ResponseWriter, msg string, err error) {
-	slog.Error(msg, "err", err)
-	http.Error(w, "internal error", http.StatusInternalServerError)
 }
 
 // formatDuration renders d as m:ss, truncating partial seconds.
