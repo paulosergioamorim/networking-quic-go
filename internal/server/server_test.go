@@ -14,7 +14,7 @@ import (
 // confirm.js shows the question of hx-confirm in this dialog instead of the one
 // of the browser. It is outside #content, so it survives the swaps.
 func TestPagesHaveAConfirmationDialog(t *testing.T) {
-	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewDB(t)))
 	for _, path := range []string{"/", "/playlists", "/uploads"} {
 		body := servertest.Send(t, h, http.MethodGet, path, nil)
 		for _, want := range []string{`<dialog id="confirm"`, `<script src="/static/confirm.js"`} {
@@ -26,8 +26,8 @@ func TestPagesHaveAConfirmationDialog(t *testing.T) {
 }
 
 func TestHTMXServedFromBinary(t *testing.T) {
-	st, _ := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := servertest.WithSession(t, server.New(st))
+	db, _ := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := servertest.WithSession(t, server.New(db))
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/htmx.min.js", nil))
@@ -40,8 +40,8 @@ func TestHTMXServedFromBinary(t *testing.T) {
 }
 
 func TestNotFoundPage(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := servertest.WithSession(t, server.New(st))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := servertest.WithSession(t, server.New(db))
 
 	for _, path := range []string{"/no-such-page", fmt.Sprintf("/player?song=%d", id+1)} {
 		rec := httptest.NewRecorder()

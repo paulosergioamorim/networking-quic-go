@@ -14,7 +14,7 @@ import (
 // cheapService hashes at a trivial cost.
 func cheapService(t *testing.T) *accounts.Service {
 	t.Helper()
-	return accounts.NewService(servertest.NewStore(t).DB(), auth.Params{MemoryKiB: 64, Time: 1, Threads: 1})
+	return accounts.NewService(servertest.NewDB(t), auth.Params{MemoryKiB: 64, Time: 1, Threads: 1})
 }
 
 func TestRegisterPasswordLength(t *testing.T) {

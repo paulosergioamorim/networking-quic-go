@@ -26,9 +26,9 @@ import (
 
 func TestAudioOverHTTP3(t *testing.T) {
 	want := []byte("ID3\x04fake mp3 bytes")
-	st, id := servertest.StoreWithSong(t, want)
+	db, id := servertest.DBWithSong(t, want)
 
-	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(st)))
+	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(db)))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
@@ -50,8 +50,8 @@ func TestAudioOverHTTP3(t *testing.T) {
 }
 
 func TestRegisterLoginListsCatalogOverHTTP3(t *testing.T) {
-	st, _ := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	_, udpAddr, pool := servertest.Serve(t, server.New(st))
+	db, _ := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	_, udpAddr, pool := servertest.Serve(t, server.New(db))
 
 	jar, err := cookiejar.New(nil)
 	if err != nil {
@@ -100,9 +100,9 @@ func TestRegisterLoginListsCatalogOverHTTP3(t *testing.T) {
 }
 
 func TestServeWritesTLSKeyLog(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	var keyLog syncBuffer
-	tcpAddr, udpAddr, pool := servertest.ServeTLS(t, servertest.WithSession(t, server.New(st)), &tls.Config{KeyLogWriter: &keyLog})
+	tcpAddr, udpAddr, pool := servertest.ServeTLS(t, servertest.WithSession(t, server.New(db)), &tls.Config{KeyLogWriter: &keyLog})
 
 	h3 := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { h3.Close() })
@@ -134,7 +134,7 @@ func TestServeWritesTLSKeyLog(t *testing.T) {
 }
 
 func TestServeWritesQlogToQLOGDIR(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 	dir := t.TempDir()
 	t.Setenv("QLOGDIR", dir)
 	// Registered before serve, so it runs after the server has shut down and
@@ -155,7 +155,7 @@ func TestServeWritesQlogToQLOGDIR(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 	})
-	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(st)))
+	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(db)))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	client := &http.Client{Transport: transport, Timeout: 5 * time.Second}

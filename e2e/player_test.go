@@ -32,12 +32,12 @@ func silentWAV(seconds int) []byte {
 }
 
 func TestPlayerControls(t *testing.T) {
-	st, page, _, _ := signedIn(t)
+	db, page, _, _ := signedIn(t)
 	ctx := context.Background()
 	// Different content, so the second song is not taken for a copy of the first.
 	for i, title := range []string{"first", "second"} {
 		audio := silentWAV(30 + i)
-		_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+		_, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 		must(t, err)
 	}
 	must(t, goTo(page, "/"))
@@ -86,10 +86,10 @@ func TestPlayerControls(t *testing.T) {
 }
 
 func TestNextButton(t *testing.T) {
-	st, page, _, _ := signedIn(t)
+	db, page, _, _ := signedIn(t)
 	for i, title := range []string{"first", "second"} {
 		audio := silentWAV(30 + i)
-		_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+		_, _, err := servertest.Songs(db).Add(context.Background(), songs.Song{Title: title, Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 		must(t, err)
 	}
 	must(t, goTo(page, "/"))

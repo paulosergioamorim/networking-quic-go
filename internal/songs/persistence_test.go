@@ -16,23 +16,22 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
-// storeWithUser returns a fresh store holding one user, and that user's id.
-func storeWithUser(t *testing.T) (*store.Store, int64) {
+// dbWithUser returns a fresh database holding one user, and that user's id.
+func dbWithUser(t *testing.T) (*database.DB, int64) {
 	t.Helper()
-	st := servertest.NewStore(t)
-	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	db := servertest.NewDB(t)
+	id, err := servertest.Accounts(db).CreateUser(context.Background(), "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st, id
+	return db, id
 }
 
 func TestDuplicateDoesNotCountAgainstQuota(t *testing.T) {
-	st, userID := storeWithUser(t)
-	svc := servertest.Songs(st)
+	db, userID := dbWithUser(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
 	const audio = "some audio"
 	song := songs.Song{Title: "t", Mime: "audio/mpeg", UploadedBy: userID}
@@ -52,8 +51,8 @@ func TestDuplicateDoesNotCountAgainstQuota(t *testing.T) {
 }
 
 func TestConcurrentUploadsStayWithinQuota(t *testing.T) {
-	st, userID := storeWithUser(t)
-	svc := servertest.Songs(st)
+	db, userID := dbWithUser(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
 	const uploads = 8
 	const size = int64(len("audio 0"))
@@ -96,8 +95,8 @@ func (s slowReader) Read(p []byte) (int, error) {
 }
 
 func TestSongsPageWalksTheCatalogInOrder(t *testing.T) {
-	st, _ := storeWithUser(t)
-	svc := servertest.Songs(st)
+	db, _ := dbWithUser(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
 	// Ties in title, in artist and in both, and mixed case.
 	for i, s := range []struct{ title, artist string }{
@@ -142,8 +141,8 @@ func TestSongsPageWalksTheCatalogInOrder(t *testing.T) {
 }
 
 func TestAddSongDedupesByContent(t *testing.T) {
-	st := servertest.NewStore(t)
-	svc := servertest.Songs(st)
+	db := servertest.NewDB(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
 	data := "ID3\x04fake mp3 bytes"
 
@@ -169,8 +168,8 @@ func TestAddSongDedupesByContent(t *testing.T) {
 }
 
 func TestAddSongShortData(t *testing.T) {
-	st := servertest.NewStore(t)
-	svc := servertest.Songs(st)
+	db := servertest.NewDB(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
 
 	data := "only 10 b."
@@ -188,10 +187,10 @@ func TestAddSongShortData(t *testing.T) {
 }
 
 func TestDeleteSongOnlyByItsUploader(t *testing.T) {
-	st, ana := storeWithUser(t)
-	svc := servertest.Songs(st)
+	db, ana := dbWithUser(t)
+	svc := servertest.Songs(db)
 	ctx := context.Background()
-	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(db).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

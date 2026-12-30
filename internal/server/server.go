@@ -9,10 +9,10 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/admin"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
@@ -56,15 +56,15 @@ func WithQuota(n int64) Option {
 	return func(c *handlerConfig) { c.quota = n }
 }
 
-func New(st *store.Store, opts ...Option) http.Handler {
+func New(db *database.DB, opts ...Option) http.Handler {
 	cfg := handlerConfig{hashParams: auth.DefaultParams, maxUpload: DefaultMaxUpload, quota: DefaultQuota}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
 
-	users := accounts.NewService(st.DB(), cfg.hashParams)
-	catalog := songs.NewService(st.DB(), playlists.ForgetSong)
-	mixes := playlists.NewService(st.DB())
+	users := accounts.NewService(db, cfg.hashParams)
+	catalog := songs.NewService(db, playlists.ForgetSong)
+	mixes := playlists.NewService(db)
 
 	public := http.NewServeMux()
 	protected := http.NewServeMux()
@@ -79,7 +79,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	playlists.Routes(protected, mixes)
 	connections.Routes(protected)
 	accounts.Routes(protected, users)
-	admin.Routes(protected, admin.NewService(users, catalog, connections.NewService(st.DB())))
+	admin.Routes(protected, admin.NewService(users, catalog, connections.NewService(db)))
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 	return public

@@ -24,8 +24,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestUploadLimitFlags(t *testing.T) {
@@ -177,44 +177,44 @@ func command(t *testing.T, args ...string) ([]byte, error) {
 }
 
 // dbWithUser creates a database holding the user "ana".
-func dbWithUser(t *testing.T) (path string, st *store.Store, id int64) {
+func dbWithUser(t *testing.T) (path string, db *database.DB, id int64) {
 	t.Helper()
 	path = filepath.Join(t.TempDir(), "test.db")
-	st, err := store.Open(path)
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
-	id, err = servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	t.Cleanup(func() { db.Close() })
+	id, err = servertest.Accounts(db).CreateUser(context.Background(), "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return path, st, id
+	return path, db, id
 }
 
-func wantAdmin(t *testing.T, st *store.Store, id int64, want bool) {
+func wantAdmin(t *testing.T, db *database.DB, id int64, want bool) {
 	t.Helper()
-	token, err := servertest.Accounts(st).CreateSession(context.Background(), id, time.Hour)
+	token, err := servertest.Accounts(db).CreateSession(context.Background(), id, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := servertest.Accounts(st).SessionUser(context.Background(), token)
+	got, err := servertest.Accounts(db).SessionUser(context.Background(), token)
 	if err != nil || got.Admin != want {
 		t.Fatalf("admin role: got %v, err %v; want %v", got.Admin, err, want)
 	}
 }
 
 func TestAdminGrantAndRevoke(t *testing.T) {
-	db, st, id := dbWithUser(t)
+	path, db, id := dbWithUser(t)
 
 	for _, step := range []struct {
 		action string
 		admin  bool
 	}{{"grant", true}, {"revoke", false}} {
-		if out, err := command(t, "admin", "-db", db, step.action, "ana"); err != nil {
+		if out, err := command(t, "admin", "-db", path, step.action, "ana"); err != nil {
 			t.Fatalf("admin %s: %v\n%s", step.action, err, out)
 		}
-		wantAdmin(t, st, id, step.admin)
+		wantAdmin(t, db, id, step.admin)
 	}
 }
 
@@ -227,18 +227,18 @@ func TestAdminRejects(t *testing.T) {
 		"nothing":         {},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db, st, id := dbWithUser(t)
-			if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
+			path, db, id := dbWithUser(t)
+			if err := servertest.Accounts(db).SetAdmin(context.Background(), "ana", true); err != nil {
 				t.Fatal(err)
 			}
 
-			out, err := command(t, append([]string{"admin", "-db", db}, args...)...)
+			out, err := command(t, append([]string{"admin", "-db", path}, args...)...)
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) {
 				t.Fatalf("admin %q: got err %v, want a non-zero exit\n%s", args, err, out)
 			}
 			// A mistyped command must not change anyone's role.
-			wantAdmin(t, st, id, true)
+			wantAdmin(t, db, id, true)
 		})
 	}
 }

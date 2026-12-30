@@ -19,7 +19,7 @@ import (
 const fallbackWarning = "Conexão por TCP"
 
 func TestStatsWarnsOfTCPFallback(t *testing.T) {
-	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
+	h := servertest.WithSession(t, server.New(servertest.NewDB(t)))
 
 	for _, proto := range []string{"HTTP/1.1", "HTTP/2.0"} {
 		req := httptest.NewRequest(http.MethodGet, "/stats", nil)
@@ -35,7 +35,7 @@ func TestStatsWarnsOfTCPFallback(t *testing.T) {
 }
 
 func TestStatsShowsRTTOverHTTP3(t *testing.T) {
-	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(servertest.NewStore(t))))
+	_, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(servertest.NewDB(t))))
 
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })

@@ -15,16 +15,16 @@ import (
 )
 
 func TestSamplingRecordsLoggedInConnections(t *testing.T) {
-	st := servertest.NewStore(t)
-	svc := connections.NewService(st.DB())
-	_, udpAddr, pool := servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
+	db := servertest.NewDB(t)
+	svc := connections.NewService(db)
+	_, udpAddr, pool := servertest.ServeTLS(t, server.New(db), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
 	base := "https://" + udpAddr
 	// A connection nobody logs in on, which has no one to attribute samples to.
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
 	t.Cleanup(func() { transport.Close() })
 	servertest.Get(t, &http.Client{Transport: transport, Timeout: 5 * time.Second}, base+"/login")
 	servertest.H3User(t, base, pool, "ana")
-	userID, _, err := servertest.Accounts(st).PasswordHash(context.Background(), "ana")
+	userID, _, err := servertest.Accounts(db).PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,10 +53,10 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 }
 
 func TestSamplingDiscardsOldSamples(t *testing.T) {
-	st := servertest.NewStore(t)
-	svc := connections.NewService(st.DB())
+	db := servertest.NewDB(t)
+	svc := connections.NewService(db)
 	ctx := context.Background()
-	userID, err := servertest.Accounts(st).CreateUser(ctx, "ana", "hash")
+	userID, err := servertest.Accounts(db).CreateUser(ctx, "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestSamplingDiscardsOldSamples(t *testing.T) {
 		}
 	}
 
-	servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
+	servertest.ServeTLS(t, server.New(db), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {

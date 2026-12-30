@@ -10,27 +10,27 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestPlaylistTracksArePagedBy50(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := servertest.WithSession(t, server.New(st))
-	ids := servertest.AddNumberedSongs(t, st, 51)
+	db := servertest.NewDB(t)
+	h := servertest.WithSession(t, server.New(db))
+	ids := servertest.AddNumberedSongs(t, db, 51)
 	ctx := context.Background()
-	tester, _, err := servertest.Accounts(st).PasswordHash(ctx, "tester")
+	tester, _, err := servertest.Accounts(db).PasswordHash(ctx, "tester")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, tester, "all")
+	playlist, err := servertest.Playlists(db).Create(ctx, tester, "all")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 1; i <= 51; i++ {
-		if err := servertest.Playlists(st).AddSong(ctx, tester, playlist, ids[i]); err != nil {
+		if err := servertest.Playlists(db).AddSong(ctx, tester, playlist, ids[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,8 +79,8 @@ func TestCreateAndListOwnPlaylists(t *testing.T) {
 }
 
 func TestCreatePlaylistWithoutName(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	session := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 
 	for _, name := range []string{"", "   "} {
@@ -97,35 +97,35 @@ func TestCreatePlaylistWithoutName(t *testing.T) {
 		}
 	}
 
-	id, _, err := servertest.Accounts(st).PasswordHash(context.Background(), "ana")
+	id, _, err := servertest.Accounts(db).PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := servertest.Playlists(st).List(context.Background(), id); err != nil || len(got) != 0 {
+	if got, err := servertest.Playlists(db).List(context.Background(), id); err != nil || len(got) != 0 {
 		t.Errorf("Playlists after rejected names: got %+v, err %v; want none", got, err)
 	}
 }
 
 func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Primeira", "Segunda"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(db).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -159,20 +159,20 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 }
 
 func TestAddSongToPlaylistFromCatalog(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
-	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "Primeira", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,32 +220,32 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 		}
 	}
 
-	songs, _, err := servertest.Playlists(st).Page(ctx, anaID, playlist, -1, 10)
+	songs, _, err := servertest.Playlists(db).Page(ctx, anaID, playlist, -1, 10)
 	if err != nil || len(songs) != 1 || songs[0].ID != song {
 		t.Errorf("PlaylistPage: got %+v, err %v; want the one added song", songs, err)
 	}
 }
 
 func TestRemoveTrackFromPlaylistPage(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Primeira", "Segunda"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), int64(len(title)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(db).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -285,25 +285,25 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 }
 
 func TestMoveTrackOfPlaylist(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(db).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -344,15 +344,15 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 	if moved.Code != http.StatusOK || moved.Body.Len() == 0 {
 		t.Errorf("POST %s: got %d %q, want 200 with the updated page", path, moved.Code, moved.Body.String())
 	}
-	if got := titles(t, st, anaID, playlist); got != "bca" {
+	if got := titles(t, db, anaID, playlist); got != "bca" {
 		t.Errorf("playlist after moving 0 to 2: got %q, want %q", got, "bca")
 	}
 }
 
 // titles concatenates the song titles of a playlist in playing order.
-func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
+func titles(t *testing.T, db *database.DB, userID, playlistID int64) string {
 	t.Helper()
-	songs, _, err := servertest.Playlists(st).Page(context.Background(), userID, playlistID, -1, 10)
+	songs, _, err := servertest.Playlists(db).Page(context.Background(), userID, playlistID, -1, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,16 +364,16 @@ func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 }
 
 func TestRenamePlaylist(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestRenamePlaylist(t *testing.T) {
 		if rec.Code != step.wantCode || !strings.Contains(rec.Body.String(), step.wantBody) {
 			t.Errorf("%s: got %d %q, want %d containing %q", step.name, rec.Code, rec.Body.String(), step.wantCode, step.wantBody)
 		}
-		got, err := servertest.Playlists(st).Get(ctx, anaID, playlist)
+		got, err := servertest.Playlists(db).Get(ctx, anaID, playlist)
 		if err != nil || got.Name != step.wantName {
 			t.Errorf("%s: stored %+v, err %v; want name %q", step.name, got, err, step.wantName)
 		}
@@ -419,20 +419,20 @@ func TestRenamePlaylist(t *testing.T) {
 }
 
 func TestDeletePlaylist(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	doomed, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
+	doomed, err := servertest.Playlists(db).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := servertest.Playlists(st).Create(ctx, anaID, "Samba"); err != nil {
+	if _, err := servertest.Playlists(db).Create(ctx, anaID, "Samba"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -455,7 +455,7 @@ func TestDeletePlaylist(t *testing.T) {
 			t.Errorf("%s: got %d, want 404", name, rec.Code)
 		}
 	}
-	if _, err := servertest.Playlists(st).Get(ctx, anaID, doomed); err != nil {
+	if _, err := servertest.Playlists(db).Get(ctx, anaID, doomed); err != nil {
 		t.Fatalf("playlist after rejected deletes: %v", err)
 	}
 

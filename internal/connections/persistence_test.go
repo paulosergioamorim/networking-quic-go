@@ -14,12 +14,12 @@ import (
 // that user's id.
 func serviceWithUser(t *testing.T) (*connections.Service, int64) {
 	t.Helper()
-	st := servertest.NewStore(t)
-	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	db := servertest.NewDB(t)
+	id, err := servertest.Accounts(db).CreateUser(context.Background(), "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return connections.NewService(st.DB()), id
+	return connections.NewService(db), id
 }
 
 func TestAddSample(t *testing.T) {

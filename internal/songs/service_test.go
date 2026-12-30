@@ -19,9 +19,9 @@ func TestListTellsWhetherMoreFollow(t *testing.T) {
 		{"one over a page", 51, 50, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			st := servertest.NewStore(t)
-			servertest.AddNumberedSongs(t, st, tt.inCatalog)
-			got, err := servertest.Songs(st).List(context.Background(), songs.ByTitle, nil)
+			db := servertest.NewDB(t)
+			servertest.AddNumberedSongs(t, db, tt.inCatalog)
+			got, err := servertest.Songs(db).List(context.Background(), songs.ByTitle, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -47,8 +47,8 @@ func TestUpdate(t *testing.T) {
 		{"blank title", text("  "), text("b"), songs.Song{Title: "t", Artist: "a"}, songs.ErrBlankTitle},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			st, id := servertest.StoreWithSong(t, []byte("audio"))
-			svc := servertest.Songs(st)
+			db, id := servertest.DBWithSong(t, []byte("audio"))
+			svc := servertest.Songs(db)
 			ctx := context.Background()
 			if err := svc.Update(ctx, id, tt.title, tt.artist); !errors.Is(err, tt.err) {
 				t.Fatalf("Update: got err %v, want %v", err, tt.err)

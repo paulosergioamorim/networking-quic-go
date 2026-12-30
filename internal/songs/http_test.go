@@ -12,18 +12,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestCatalogListsSongs(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { db.Close() })
 	want := []songs.Song{
 		{Title: "First Song", Artist: "Some Band", Duration: 3*time.Minute + 25*time.Second + 400*time.Millisecond},
 		{Title: "<b>Bold</b> & Co", Artist: "Other", Duration: 61 * time.Second},
@@ -31,13 +31,13 @@ func TestCatalogListsSongs(t *testing.T) {
 	for i, song := range want {
 		song.Mime = "audio/mpeg"
 		audio := fmt.Sprintf("audio %d", i) // distinct, or the store would deduplicate them
-		if _, _, err := servertest.Songs(st).Add(context.Background(), song, strings.NewReader(audio), int64(len(audio))); err != nil {
+		if _, _, err := servertest.Songs(db).Add(context.Background(), song, strings.NewReader(audio), int64(len(audio))); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	rec := httptest.NewRecorder()
-	servertest.WithSession(t, server.New(st)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	servertest.WithSession(t, server.New(db)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("GET /: got %d %q, want 200 text/html", rec.Code, rec.Header().Get("Content-Type"))
@@ -57,19 +57,19 @@ func TestCatalogListsSongs(t *testing.T) {
 }
 
 func TestDeleteSong(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := servertest.WithSession(t, server.New(st))
+	db := servertest.NewDB(t)
+	h := servertest.WithSession(t, server.New(db))
 	body, contentType := servertest.UploadForm(t, "Mine.mp3", servertest.MP3Audio())
 	req := httptest.NewRequest(http.MethodPost, "/songs", body)
 	req.Header.Set("Content-Type", contentType)
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	ctx := context.Background()
-	listed, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
+	listed, err := servertest.Songs(db).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mine := listed[0].ID
-	imported, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
+	imported, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "Imported", Mime: "audio/mpeg"}, strings.NewReader("x"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +101,9 @@ func TestDeleteSong(t *testing.T) {
 }
 
 func TestCatalogIsPagedBy50(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := servertest.WithSession(t, server.New(st))
-	servertest.AddNumberedSongs(t, st, 51)
+	db := servertest.NewDB(t)
+	h := servertest.WithSession(t, server.New(db))
+	servertest.AddNumberedSongs(t, db, 51)
 
 	tests := []struct {
 		name, path string

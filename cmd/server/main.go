@@ -15,10 +15,10 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 )
 
@@ -55,12 +55,12 @@ func runImport(args []string) error {
 		return fmt.Errorf("usage: server import [-db music.db] <dir>")
 	}
 
-	st, err := store.Open(*dbPath)
+	db, err := database.Open(*dbPath)
 	if err != nil {
 		return err
 	}
-	defer st.Close()
-	catalog := songs.NewService(st.DB(), playlists.ForgetSong)
+	defer db.Close()
+	catalog := songs.NewService(db, playlists.ForgetSong)
 	report, err := uploads.NewService(catalog, server.DefaultQuota).ImportDir(context.Background(), fs.Arg(0))
 	for _, skip := range report.Skipped {
 		slog.Warn("skipped", "file", skip.Path, "err", skip.Err)
@@ -78,12 +78,12 @@ func runAdmin(args []string) error {
 		return fmt.Errorf("usage: server admin [-db music.db] grant|revoke <username>")
 	}
 
-	st, err := store.Open(*dbPath)
+	db, err := database.Open(*dbPath)
 	if err != nil {
 		return err
 	}
-	defer st.Close()
-	return accounts.NewService(st.DB(), auth.DefaultParams).SetAdmin(context.Background(), fs.Arg(1), action == "grant")
+	defer db.Close()
+	return accounts.NewService(db, auth.DefaultParams).SetAdmin(context.Background(), fs.Arg(1), action == "grant")
 }
 
 func runServe(args []string) error {
@@ -103,11 +103,11 @@ func runServe(args []string) error {
 	if err != nil {
 		return fmt.Errorf("load certificate: %w", err)
 	}
-	st, err := store.Open(*dbPath)
+	db, err := database.Open(*dbPath)
 	if err != nil {
 		return err
 	}
-	defer st.Close()
+	defer db.Close()
 
 	tcp, err := net.Listen("tcp", *addr)
 	if err != nil {
@@ -134,6 +134,6 @@ func runServe(args []string) error {
 	}
 
 	slog.Info("listening", "addr", *addr, "db", *dbPath)
-	return server.Serve(ctx, tcp, udp, tlsConf, server.New(st, server.WithMaxUpload(*maxUpload), server.WithQuota(*quota)),
-		server.WithSampling(connections.NewService(st.DB()), *metricsInterval, *metricsRetention))
+	return server.Serve(ctx, tcp, udp, tlsConf, server.New(db, server.WithMaxUpload(*maxUpload), server.WithQuota(*quota)),
+		server.WithSampling(connections.NewService(db), *metricsInterval, *metricsRetention))
 }

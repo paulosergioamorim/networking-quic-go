@@ -129,11 +129,11 @@ func TestNarrowScreensPutTheNavigationInAMenu(t *testing.T) {
 }
 
 func TestTracksFitANarrowScreen(t *testing.T) {
-	st, page, userID, playlist := signedIn(t)
+	db, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
-	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Heartlands Day 2a, a rather long title", Artist: "Red Dead Redemption 2 Soundtracks", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "Heartlands Day 2a, a rather long title", Artist: "Red Dead Redemption 2 Soundtracks", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
-	must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
+	must(t, servertest.Playlists(db).AddSong(ctx, userID, playlist, song))
 	must(t, page.SetViewportSize(375, 667))
 
 	for _, path := range []string{"/", fmt.Sprintf("/playlists/%d", playlist)} {
@@ -155,10 +155,10 @@ func TestTracksFitANarrowScreen(t *testing.T) {
 
 // Without the header on screen, each figure has to say what it is.
 func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
-	st, page, userID, _ := signedIn(t)
+	db, page, userID, _ := signedIn(t)
 	ctx := context.Background()
-	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
-	must(t, connections.NewService(st.DB()).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
+	must(t, servertest.Accounts(db).SetAdmin(ctx, "ana", true))
+	must(t, connections.NewService(db).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
 	must(t, page.SetViewportSize(375, 667))
 	must(t, goTo(page, "/admin/stats"))
 
@@ -195,9 +195,9 @@ func TestPlayBarControlsFitANarrowScreen(t *testing.T) {
 }
 
 func TestStatisticsRefreshByThemselves(t *testing.T) {
-	st, page, userID, _ := signedIn(t)
+	db, page, userID, _ := signedIn(t)
 	ctx := context.Background()
-	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
+	must(t, servertest.Accounts(db).SetAdmin(ctx, "ana", true))
 
 	// This server is on TCP, so /stats shows no figures to watch change.
 	must(t, goTo(page, "/stats"))
@@ -206,6 +206,6 @@ func TestStatisticsRefreshByThemselves(t *testing.T) {
 
 	must(t, goTo(page, "/admin/stats"))
 	must(t, page.GetByText("Nenhuma amostra gravada").WaitFor())
-	must(t, connections.NewService(st.DB()).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "ABCDEFGH"}))
+	must(t, connections.NewService(db).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "ABCDEFGH"}))
 	must(t, page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Histórico de amostras"}).GetByText("ABCDEFGH").WaitFor())
 }

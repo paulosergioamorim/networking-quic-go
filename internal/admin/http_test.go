@@ -18,15 +18,15 @@ import (
 )
 
 func TestAdminUpdatesSong(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	admin := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()[0]
 	user := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()[0]
 	ctx := context.Background()
-	if err := servertest.Accounts(st).SetAdmin(ctx, "ana", true); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(ctx, "ana", true); err != nil {
 		t.Fatal(err)
 	}
-	id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	id, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAdminUpdatesSong(t *testing.T) {
 		if rec.Code != step.wantCode {
 			t.Errorf("%s: got %d, want %d", step.name, rec.Code, step.wantCode)
 		}
-		song, err := servertest.Songs(st).Get(ctx, id)
+		song, err := servertest.Songs(db).Get(ctx, id)
 		if err != nil || song.Title != step.wantTitle || song.Artist != step.wantArtist {
 			t.Errorf("%s: stored %q by %q, err %v; want %q by %q", step.name, song.Title, song.Artist, err, step.wantTitle, step.wantArtist)
 		}
@@ -68,11 +68,11 @@ func TestAdminUpdatesSong(t *testing.T) {
 }
 
 func TestCatalogEditingOfferedToAdminsOnly(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	user := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()[0]
 	ctx := context.Background()
-	id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "faixa01", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	id, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "faixa01", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,12 +89,12 @@ func TestCatalogEditingOfferedToAdminsOnly(t *testing.T) {
 }
 
 func TestAdminStatsListsActiveConnections(t *testing.T) {
-	st := servertest.NewStore(t)
-	_, udpAddr, pool := servertest.Serve(t, server.New(st))
+	db := servertest.NewDB(t)
+	_, udpAddr, pool := servertest.Serve(t, server.New(db))
 	base := "https://" + udpAddr
 	ana, _ := servertest.H3User(t, base, pool, "ana")
 	bruno, _ := servertest.H3User(t, base, pool, "bruno")
-	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -122,12 +122,12 @@ func connectionRow(user string) *regexp.Regexp {
 }
 
 func TestAdminStatsForgetsClosedConnections(t *testing.T) {
-	st := servertest.NewStore(t)
-	_, udpAddr, pool := servertest.Serve(t, server.New(st))
+	db := servertest.NewDB(t)
+	_, udpAddr, pool := servertest.Serve(t, server.New(db))
 	base := "https://" + udpAddr
 	ana, _ := servertest.H3User(t, base, pool, "ana")
 	_, brunoTransport := servertest.H3User(t, base, pool, "bruno")
-	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,9 +148,9 @@ func TestAdminStatsForgetsClosedConnections(t *testing.T) {
 }
 
 func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := servertest.WithSession(t, server.New(st))
-	playlist, err := servertest.Playlists(st).Create(context.Background(), 1, "mix")
+	db := servertest.NewDB(t)
+	h := servertest.WithSession(t, server.New(db))
+	playlist, err := servertest.Playlists(db).Create(context.Background(), 1, "mix")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 			t.Errorf("GET %s as a user links to /admin/stats", path)
 		}
 	}
-	if err := servertest.Accounts(st).SetAdmin(context.Background(), "tester", true); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(context.Background(), "tester", true); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range pages {
@@ -177,10 +177,10 @@ func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 }
 
 func TestAdminStatsShowsSampleHistory(t *testing.T) {
-	st := servertest.NewStore(t)
+	db := servertest.NewDB(t)
 	ctx := context.Background()
-	h := servertest.WithSession(t, server.New(st))
-	if err := servertest.Accounts(st).SetAdmin(ctx, "tester", true); err != nil {
+	h := servertest.WithSession(t, server.New(db))
+	if err := servertest.Accounts(db).SetAdmin(ctx, "tester", true); err != nil {
 		t.Fatal(err)
 	}
 	body := func() string {
@@ -195,7 +195,7 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	// Local time, which is what the page shows.
 	at := time.Date(2026, 3, 9, 14, 5, 6, 0, time.Local)
 	for i, sent := range []uint64{111, 222} {
-		err := connections.NewService(st.DB()).AddSample(ctx, connections.Sample{
+		err := connections.NewService(db).AddSample(ctx, connections.Sample{
 			ConnID: "ABCDEFGHIJKLMNOP", UserID: 1, Time: at.Add(time.Duration(i) * time.Second),
 			SmoothedRTT: 1500 * time.Microsecond, BytesSent: sent, BytesReceived: 333, PacketsLost: 4,
 		})
@@ -214,8 +214,8 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 }
 
 func TestAdminRoutesHiddenFromOthers(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	cookie := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()[0]
 	get := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -234,7 +234,7 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 		}
 	}
 
-	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 	// The same session: the role is read on each request.
@@ -245,7 +245,7 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 		t.Errorf("GET /admin/no-such-page as an admin: got %d, want 404", rec.Code)
 	}
 
-	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", false); err != nil {
+	if err := servertest.Accounts(db).SetAdmin(context.Background(), "ana", false); err != nil {
 		t.Fatal(err)
 	}
 	if rec := get("/admin/stats"); rec.Code != http.StatusNotFound {

@@ -16,12 +16,12 @@ import (
 
 func TestAudioRange(t *testing.T) {
 	data := []byte("ID3\x04fake mp3 bytes")
-	st, id := servertest.StoreWithSong(t, data)
+	db, id := servertest.DBWithSong(t, data)
 
 	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/songs/%d/audio", id), nil)
 	req.Header.Set("Range", "bytes=4-7")
 	rec := httptest.NewRecorder()
-	servertest.WithSession(t, server.New(st)).ServeHTTP(rec, req)
+	servertest.WithSession(t, server.New(db)).ServeHTTP(rec, req)
 
 	wantRange := fmt.Sprintf("bytes 4-7/%d", len(data))
 	if rec.Code != http.StatusPartialContent ||
@@ -36,8 +36,8 @@ func TestAudioRange(t *testing.T) {
 // (RFC 9110, sections 13.1.2 and 13.1.5).
 func TestAudioConditionalRequests(t *testing.T) {
 	data := []byte("ID3\x04fake mp3 bytes")
-	st, id := servertest.StoreWithSong(t, data)
-	h := servertest.WithSession(t, server.New(st))
+	db, id := servertest.DBWithSong(t, data)
+	h := servertest.WithSession(t, server.New(db))
 	get := func(header http.Header) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/songs/%d/audio", id), nil)
 		req.Header = header
@@ -71,8 +71,8 @@ func TestAudioConditionalRequests(t *testing.T) {
 }
 
 func TestAudioNotFound(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := servertest.WithSession(t, server.New(st))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := servertest.WithSession(t, server.New(db))
 
 	tests := []struct {
 		name string
@@ -93,9 +93,9 @@ func TestAudioNotFound(t *testing.T) {
 }
 
 func TestPlayerFollowsTheCatalogOrder(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := servertest.WithSession(t, server.New(st))
-	ids := servertest.AddNumberedSongs(t, st, 3)
+	db := servertest.NewDB(t)
+	h := servertest.WithSession(t, server.New(db))
+	ids := servertest.AddNumberedSongs(t, db, 3)
 
 	for _, tt := range []struct {
 		name, sort string
@@ -114,8 +114,8 @@ func TestPlayerFollowsTheCatalogOrder(t *testing.T) {
 }
 
 func TestPlayerFragment(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
-	h := servertest.WithSession(t, server.New(st))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	h := servertest.WithSession(t, server.New(db))
 
 	tests := []struct {
 		name     string
@@ -141,22 +141,22 @@ func TestPlayerFragment(t *testing.T) {
 }
 
 func TestPlayPlaylistFromATrack(t *testing.T) {
-	st := servertest.NewStore(t)
-	h := server.New(st)
+	db := servertest.NewDB(t)
+	h := server.New(db)
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(db).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
+	playlist, err := servertest.Playlists(db).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var added []int64
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	}
 	// Playlist order differs from catalog order: c, a, b.
 	for _, i := range []int{2, 0, 1} {
-		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, added[i]); err != nil {
+		if err := servertest.Playlists(db).AddSong(ctx, anaID, playlist, added[i]); err != nil {
 			t.Fatal(err)
 		}
 	}

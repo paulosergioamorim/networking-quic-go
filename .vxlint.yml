@@ -34,7 +34,7 @@ typed-options:
       - (*database/sql.Rows).Close
       - (*github.com/ncruces/go-sqlite3.Blob).Close
       - (*github.com/ncruces/go-sqlite3.Stmt).Close
-      - (*github.com/paulosergioamorim/networking-quic-go/internal/store.Store).Close
+      - (*github.com/paulosergioamorim/networking-quic-go/internal/database.DB).Close
   staticcheck: {}
 max-same-issues: 0
 max-issues-per-linter: 0

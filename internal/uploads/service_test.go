@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 )
 
-func newService(st *store.Store) *uploads.Service {
-	return uploads.NewService(servertest.Songs(st), 1<<20)
+func newService(db *database.DB) *uploads.Service {
+	return uploads.NewService(servertest.Songs(db), 1<<20)
 }
 
 func TestUploadLimitsTitleAndArtist(t *testing.T) {
@@ -34,13 +34,13 @@ func TestUploadLimitsTitleAndArtist(t *testing.T) {
 		{"spaces around do not count", " " + longest + " ", " " + longest + " ", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			st := servertest.NewStore(t)
+			db := servertest.NewDB(t)
 			ctx := context.Background()
-			userID, err := servertest.Accounts(st).CreateUser(ctx, "ana", "hash")
+			userID, err := servertest.Accounts(db).CreateUser(ctx, "ana", "hash")
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, err := newService(st).Upload(ctx, userID, uploads.File{
+			result, err := newService(db).Upload(ctx, userID, uploads.File{
 				Content: bytes.NewReader(mp3Frames), Size: int64(len(mp3Frames)), Name: "a.mp3", Title: tt.title, Artist: tt.artist,
 			})
 			if !errors.Is(err, tt.err) {
@@ -52,7 +52,7 @@ func TestUploadLimitsTitleAndArtist(t *testing.T) {
 				}
 				return
 			}
-			if n, err := servertest.Songs(st).Count(ctx); err != nil || n != 0 {
+			if n, err := servertest.Songs(db).Count(ctx); err != nil || n != 0 {
 				t.Fatalf("songs after a rejected upload: got %d, err %v; want none", n, err)
 			}
 		})
@@ -95,8 +95,8 @@ func TestImportDirSkipsNonMP3(t *testing.T) {
 	writeFile(t, dir, "good.mp3", mp3Frames)
 	writeFile(t, dir, "fake.mp3", []byte("just some text, no audio here"))
 
-	st := servertest.NewStore(t)
-	svc := newService(st)
+	db := servertest.NewDB(t)
+	svc := newService(db)
 	ctx := context.Background()
 
 	report, err := svc.ImportDir(ctx, dir)
@@ -108,7 +108,7 @@ func TestImportDirSkipsNonMP3(t *testing.T) {
 		t.Fatalf("got report %+v, want 1 added and fake.mp3 skipped with ErrNotMP3", report)
 	}
 
-	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
+	songs, err := servertest.Songs(db).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +122,8 @@ func TestImportDirReportsExistingSongs(t *testing.T) {
 	writeFile(t, dir, "song.mp3", mp3Frames)
 	writeFile(t, dir, "copy.mp3", mp3Frames)
 
-	st := servertest.NewStore(t)
-	svc := newService(st)
+	db := servertest.NewDB(t)
+	svc := newService(db)
 	ctx := context.Background()
 
 	report, err := svc.ImportDir(ctx, dir)
@@ -143,18 +143,18 @@ func TestImportDirReportsExistingSongs(t *testing.T) {
 	}
 }
 
-// importDir imports dir into a fresh store and returns the resulting catalog.
+// importDir imports dir into a fresh database and returns the resulting catalog.
 func importDir(t *testing.T, dir string) []songs.Song {
 	t.Helper()
 
-	st := servertest.NewStore(t)
-	svc := newService(st)
+	db := servertest.NewDB(t)
+	svc := newService(db)
 	ctx := context.Background()
 
 	if _, err := svc.ImportDir(ctx, dir); err != nil {
 		t.Fatal(err)
 	}
-	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
+	songs, err := servertest.Songs(db).Page(ctx, songs.ByTitle, nil, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

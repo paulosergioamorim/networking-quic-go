@@ -19,8 +19,8 @@ func TestNameIsRequired(t *testing.T) {
 		{"only spaces", "  ", "", playlists.ErrUnnamed},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			st, ana := storeWithUser(t)
-			svc := servertest.Playlists(st)
+			db, ana := dbWithUser(t)
+			svc := servertest.Playlists(db)
 			ctx := context.Background()
 			kept, err := svc.Create(ctx, ana, "rock")
 			if err != nil {
@@ -50,14 +50,14 @@ func TestNameIsRequired(t *testing.T) {
 }
 
 func TestTracksTellsWhetherMoreFollow(t *testing.T) {
-	st, ana := storeWithUser(t)
-	svc := servertest.Playlists(st)
+	db, ana := dbWithUser(t)
+	svc := servertest.Playlists(db)
 	ctx := context.Background()
 	playlist, err := svc.Create(ctx, ana, "rock")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range servertest.AddNumberedSongs(t, st, 3)[1:] {
+	for _, id := range servertest.AddNumberedSongs(t, db, 3)[1:] {
 		if err := svc.AddSong(ctx, ana, playlist, id); err != nil {
 			t.Fatal(err)
 		}

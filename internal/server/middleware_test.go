@@ -96,9 +96,9 @@ func TestServeLogsEachRequest(t *testing.T) {
 }
 
 func TestTCPAdvertisesHTTP3(t *testing.T) {
-	st, id := servertest.StoreWithSong(t, []byte("ID3\x04fake mp3 bytes"))
+	db, id := servertest.DBWithSong(t, []byte("ID3\x04fake mp3 bytes"))
 
-	tcpAddr, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(st)))
+	tcpAddr, udpAddr, pool := servertest.Serve(t, servertest.WithSession(t, server.New(db)))
 
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}
 	t.Cleanup(transport.CloseIdleConnections)

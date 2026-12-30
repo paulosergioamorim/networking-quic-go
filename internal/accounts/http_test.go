@@ -17,7 +17,7 @@ import (
 // The alert is missed by some screen readers on a freshly loaded page, so the
 // fields point to it too.
 func TestFormErrorDescribesItsFields(t *testing.T) {
-	h := server.New(servertest.NewStore(t))
+	h := server.New(servertest.NewDB(t))
 	servertest.Register(h, "ana", "correct horse battery")
 
 	for _, tt := range []struct{ path, id string }{
@@ -69,11 +69,11 @@ func TestLoginRejected(t *testing.T) {
 }
 
 func TestLoginRehashesWeakHash(t *testing.T) {
-	st := servertest.NewStore(t)
+	db := servertest.NewDB(t)
 	// Two servers over one database, as after a restart with stronger parameters.
 	weak := auth.Params{MemoryKiB: 8 * 1024, Time: 1, Threads: 1}
-	servertest.Register(server.New(st, server.WithHashParams(weak)), "ana", "correct horse battery")
-	h := server.New(st)
+	servertest.Register(server.New(db, server.WithHashParams(weak)), "ana", "correct horse battery")
+	h := server.New(db)
 
 	// The second login proves the new hash still matches the password.
 	for range 2 {
@@ -82,7 +82,7 @@ func TestLoginRehashesWeakHash(t *testing.T) {
 		}
 	}
 
-	_, hash, err := servertest.Accounts(st).PasswordHash(context.Background(), "ana")
+	_, hash, err := servertest.Accounts(db).PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
 	}

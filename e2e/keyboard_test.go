@@ -16,13 +16,13 @@ import (
 )
 
 func TestPlaySongWithKeyboard(t *testing.T) {
-	st, page, userID, playlist := signedIn(t)
+	db, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	// With no playlists a row has nothing else to focus, so the play button has to
 	// be in the tab order before the row is.
-	must(t, servertest.Playlists(st).Delete(ctx, userID, playlist))
+	must(t, servertest.Playlists(db).Delete(ctx, userID, playlist))
 	audio := silentWAV(30)
-	_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+	_, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 	must(t, err)
 	must(t, goTo(page, "/"))
 
@@ -45,12 +45,12 @@ func TestPlaySongWithKeyboard(t *testing.T) {
 }
 
 func TestReorderPlaylistWithKeyboard(t *testing.T) {
-	st, page, userID, playlist := signedIn(t)
+	db, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(db).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	button := func(name string) playwright.Locator {
@@ -65,7 +65,7 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join("") === want`,
 			want)
 		must(t, err)
-		songs, _, err := servertest.Playlists(st).Page(ctx, userID, playlist, -1, 10)
+		songs, _, err := servertest.Playlists(db).Page(ctx, userID, playlist, -1, 10)
 		must(t, err)
 		var got string
 		for _, song := range songs {
@@ -86,12 +86,12 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 }
 
 func TestFocusFollowsTheMovedTrack(t *testing.T) {
-	st, page, userID, playlist := signedIn(t)
+	db, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(db).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	must(t, page.Locator(`button[aria-label="Subir c"]`).Focus())
@@ -115,12 +115,12 @@ func TestFocusFollowsTheMovedTrack(t *testing.T) {
 }
 
 func TestFocusStaysInTheListAfterRemoving(t *testing.T) {
-	st, page, userID, playlist := signedIn(t)
+	db, page, userID, playlist := signedIn(t)
 	ctx := context.Background()
 	for _, title := range []string{"a", "b", "c"} {
-		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
+		song, _, err := servertest.Songs(db).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(db).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	must(t, page.Locator(`button[aria-label="Remover b"]`).Focus())
@@ -245,8 +245,8 @@ func TestFieldBordersAreVisible(t *testing.T) {
 
 // A touch screen has no hover to reveal the button with.
 func TestPlayButtonShowsOnTouchScreens(t *testing.T) {
-	st, page, _, _ := signedIn(t)
-	_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
+	db, page, _, _ := signedIn(t)
+	_, _, err := servertest.Songs(db).Add(context.Background(), songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 
 	phone, err := page.Context().Browser().NewPage(playwright.BrowserNewPageOptions{

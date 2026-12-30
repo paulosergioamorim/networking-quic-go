@@ -10,10 +10,10 @@ import (
 
 func TestPlaylistEndsAtItsLastTrack(t *testing.T) {
 	ctx := context.Background()
-	st := servertest.NewStore(t)
-	catalog, mixes := servertest.Songs(st), servertest.Playlists(st)
-	ids := servertest.AddNumberedSongs(t, st, 2)
-	userID, err := servertest.Accounts(st).CreateUser(ctx, "ana", "hash")
+	db := servertest.NewDB(t)
+	catalog, mixes := servertest.Songs(db), servertest.Playlists(db)
+	ids := servertest.AddNumberedSongs(t, db, 2)
+	userID, err := servertest.Accounts(db).CreateUser(ctx, "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,10 +30,10 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 // H3User registers username over an HTTP/3 connection of its own, and returns
@@ -74,11 +74,11 @@ func Get(t testing.TB, client *http.Client, url string) (int, string) {
 
 // AddNumberedSongs adds n songs titled "Song 01", "Song 02"… in reverse, whose
 // artists sort the opposite way, and returns their ids by number.
-func AddNumberedSongs(t testing.TB, st *store.Store, n int) []int64 {
+func AddNumberedSongs(t testing.TB, db *database.DB, n int) []int64 {
 	t.Helper()
 	ids := make([]int64, n+1)
 	for i := n; i > 0; i-- {
-		id, _, err := Songs(st).Add(context.Background(),
+		id, _, err := Songs(db).Add(context.Background(),
 			songs.Song{Title: fmt.Sprintf("Song %02d", i), Artist: fmt.Sprintf("Artist %02d", n-i), Mime: "audio/mpeg"},
 			strings.NewReader(fmt.Sprintf("%02d", i)), 2)
 		if err != nil {
@@ -140,37 +140,37 @@ func SongTitles(from, to int) []string {
 func NewCheapSite(t testing.TB) http.Handler {
 	t.Helper()
 	cheap := auth.Params{MemoryKiB: 64, Time: 1, Threads: 1}
-	return server.New(NewStore(t), server.WithHashParams(cheap))
+	return server.New(NewDB(t), server.WithHashParams(cheap))
 }
 
 func NewSite(t testing.TB) http.Handler {
 	t.Helper()
-	return server.New(NewStore(t))
+	return server.New(NewDB(t))
 }
 
-func NewStore(t testing.TB) *store.Store {
+func NewDB(t testing.TB) *database.DB {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
-	return st
+	t.Cleanup(func() { db.Close() })
+	return db
 }
 
-// Accounts is the accounts service over the database of st.
-func Accounts(st *store.Store) *accounts.Service {
-	return accounts.NewService(st.DB(), auth.DefaultParams)
+// Accounts is the accounts service over db.
+func Accounts(db *database.DB) *accounts.Service {
+	return accounts.NewService(db, auth.DefaultParams)
 }
 
-// Songs is the catalog in the database of st.
-func Songs(st *store.Store) *songs.Service {
-	return songs.NewService(st.DB(), playlists.ForgetSong)
+// Songs is the catalog in db.
+func Songs(db *database.DB) *songs.Service {
+	return songs.NewService(db, playlists.ForgetSong)
 }
 
-// Playlists is the playlists service over the database of st.
-func Playlists(st *store.Store) *playlists.Service {
-	return playlists.NewService(st.DB())
+// Playlists is the playlists service over db.
+func Playlists(db *database.DB) *playlists.Service {
+	return playlists.NewService(db)
 }
 
 func Register(h http.Handler, username, password string) *httptest.ResponseRecorder {
@@ -182,23 +182,23 @@ func Register(h http.Handler, username, password string) *httptest.ResponseRecor
 	return rec
 }
 
-// StoreWithSong opens a fresh store holding a single song with the given audio.
-func StoreWithSong(t testing.TB, audio []byte) (*store.Store, int64) {
+// DBWithSong opens a fresh database holding a single song with the given audio.
+func DBWithSong(t testing.TB, audio []byte) (*database.DB, int64) {
 	t.Helper()
 
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { db.Close() })
 
-	id, _, err := Songs(st).Add(context.Background(),
+	id, _, err := Songs(db).Add(context.Background(),
 		songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		bytes.NewReader(audio), int64(len(audio)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st, id
+	return db, id
 }
 
 // Serve runs server.Serve for h on loopback TCP and UDP ports and returns

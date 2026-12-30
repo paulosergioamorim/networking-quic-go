@@ -15,9 +15,9 @@ import (
 )
 
 func TestUploadKeepsThePlayerPlaying(t *testing.T) {
-	st, page, _, _ := signedIn(t)
+	db, page, _, _ := signedIn(t)
 	audio := silentWAV(30)
-	_, _, err := servertest.Songs(st).Add(context.Background(), songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
+	_, _, err := servertest.Songs(db).Add(context.Background(), songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 	must(t, err)
 	must(t, goTo(page, "/"))
 
@@ -147,7 +147,7 @@ func TestUploadErrorsAreShown(t *testing.T) {
 // The form is cleared on sending, so what made the server refuse a file has to be
 // correctable where the refusal shows.
 func TestFailedUploadCanBeCorrected(t *testing.T) {
-	st, page, _, _ := signedIn(t)
+	db, page, _, _ := signedIn(t)
 	must(t, goTo(page, "/"))
 	openUpload(t, page)
 	form := page.Locator("form.upload")
@@ -172,7 +172,7 @@ func TestFailedUploadCanBeCorrected(t *testing.T) {
 	must(t, title.Press("Enter"))
 	must(t, row.GetByText("Adicionada: Night Drive — Kavinsky").WaitFor())
 
-	songs, err := servertest.Songs(st).Page(context.Background(), songs.ByTitle, nil, 10)
+	songs, err := servertest.Songs(db).Page(context.Background(), songs.ByTitle, nil, 10)
 	must(t, err)
 	if len(songs) != 1 || songs[0].Title != "Night Drive" || songs[0].Artist != "Kavinsky" {
 		t.Errorf("stored songs: got %+v, want the corrected one", songs)
