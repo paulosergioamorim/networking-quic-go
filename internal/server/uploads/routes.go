@@ -9,9 +9,9 @@ import (
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the upload of songs.
@@ -22,9 +22,9 @@ func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
 
 func uploadQueue(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		nav, err := shared.SidebarFor(r, st, "uploads")
+		nav, err := web.SidebarFor(r, st, "uploads")
 		if err != nil {
-			shared.ServerError(w, "uploads", err)
+			web.ServerError(w, "uploads", err)
 			return
 		}
 		views.Render(w, "uploads.html", queuePage{Nav: nav})
@@ -39,7 +39,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return
 		}
-		result, err := addUpload(r.Context(), st, shared.UserID(r), quota, form)
+		result, err := addUpload(r.Context(), st, web.UserID(r), quota, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -59,7 +59,7 @@ func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {
 		case errors.Is(err, upload.ErrArtistTooLong):
 			uploadError(w, http.StatusUnprocessableEntity, "Nome do artista grande demais.")
 		default:
-			shared.ServerError(w, "upload", err)
+			web.ServerError(w, "upload", err)
 		}
 	}
 }

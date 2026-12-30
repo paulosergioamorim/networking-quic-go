@@ -3,13 +3,13 @@ package uploads
 import (
 	"net/http"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // queuePage is what uploads.html shows.
 type queuePage struct {
-	Nav shared.Sidebar
+	Nav web.Sidebar
 }
 
 // uploadResult is what upload_result.html shows.

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 const (
@@ -17,14 +17,14 @@ const (
 
 // playlistsPage is what playlists.html shows.
 type playlistsPage struct {
-	Nav       shared.Sidebar
+	Nav       web.Sidebar
 	Playlists []store.Playlist
 	Error     string
 }
 
 // playlistPage is what playlist.html shows.
 type playlistPage struct {
-	Nav    shared.Sidebar
+	Nav    web.Sidebar
 	ID     int64
 	Name   string
 	Total  int // tracks in the playlist, not only in Tracks
@@ -42,7 +42,7 @@ type track struct {
 
 // tracksAfter reads up to limit tracks after position after into page.
 func (page *playlistPage) tracksAfter(r *http.Request, st *store.Store, after, limit int) error {
-	songs, total, err := st.PlaylistPage(r.Context(), shared.UserID(r), page.ID, after, limit)
+	songs, total, err := st.PlaylistPage(r.Context(), web.UserID(r), page.ID, after, limit)
 	if err != nil {
 		return err
 	}
@@ -67,36 +67,36 @@ func shownTracks(r *http.Request, position int) int {
 
 // renderPlaylist answers with the whole page, holding the first limit tracks.
 func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id int64, limit, code int, formError string) {
-	playlist, err := st.Playlist(r.Context(), shared.UserID(r), id)
+	playlist, err := st.Playlist(r.Context(), web.UserID(r), id)
 	page := playlistPage{ID: id, Name: playlist.Name, Error: formError}
 	if err == nil {
 		err = page.tracksAfter(r, st, -1, limit)
 	}
 	if errors.Is(err, store.ErrNotFound) {
-		shared.NotFound(w)
+		web.NotFound(w)
 		return
 	}
 	if err != nil {
-		shared.ServerError(w, "show playlist", err)
+		web.ServerError(w, "show playlist", err)
 		return
 	}
-	page.Nav, err = shared.SidebarFor(r, st, "playlists")
+	page.Nav, err = web.SidebarFor(r, st, "playlists")
 	if err != nil {
-		shared.ServerError(w, "show playlist", err)
+		web.ServerError(w, "show playlist", err)
 		return
 	}
 	views.RenderStatus(w, code, "playlist.html", page)
 }
 
 func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, code int, formError string) {
-	playlists, err := st.Playlists(r.Context(), shared.UserID(r))
+	playlists, err := st.Playlists(r.Context(), web.UserID(r))
 	if err != nil {
-		shared.ServerError(w, "list playlists", err)
+		web.ServerError(w, "list playlists", err)
 		return
 	}
-	nav, err := shared.SidebarFor(r, st, "playlists")
+	nav, err := web.SidebarFor(r, st, "playlists")
 	if err != nil {
-		shared.ServerError(w, "list playlists", err)
+		web.ServerError(w, "list playlists", err)
 		return
 	}
 	views.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})

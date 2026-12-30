@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 const pageSize = 50
@@ -18,8 +18,8 @@ type Page struct {
 	Playlists []store.Playlist // of the user
 	Total     int              // songs in the catalog, not only in Rows
 	Rows      []Row
-	More      string         // path of the rows that follow, if any
-	Nav       shared.Sidebar // Nav.Admin may also edit titles and artists
+	More      string      // path of the rows that follow, if any
+	Nav       web.Sidebar // Nav.Admin may also edit titles and artists
 }
 
 // Row is what the song-row template shows.
@@ -54,11 +54,11 @@ func load(r *http.Request, st *store.Store) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	playlists, err := st.Playlists(r.Context(), shared.UserID(r))
+	playlists, err := st.Playlists(r.Context(), web.UserID(r))
 	if err != nil {
 		return Page{}, fmt.Errorf("list playlists: %w", err)
 	}
-	nav, err := shared.SidebarFor(r, st, "catalog")
+	nav, err := web.SidebarFor(r, st, "catalog")
 	if err != nil {
 		return Page{}, err
 	}
@@ -75,7 +75,7 @@ func load(r *http.Request, st *store.Store) (Page, error) {
 	}
 	for _, song := range songs {
 		page.Rows = append(page.Rows, Row{Song: song, Sort: sort, Playlists: playlists,
-			Admin: nav.Admin, Removable: song.UploadedBy == shared.UserID(r)})
+			Admin: nav.Admin, Removable: song.UploadedBy == web.UserID(r)})
 	}
 	return page, nil
 }

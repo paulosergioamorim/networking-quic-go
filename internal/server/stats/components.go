@@ -3,11 +3,11 @@ package stats
 import (
 	"github.com/quic-go/quic-go"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // statsPage is what stats.html shows. Conn is nil without a QUIC connection.
 type statsPage struct {
-	Nav  shared.Sidebar
+	Nav  web.Sidebar
 	Conn *quic.ConnectionStats
 }

@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers what playing needs, whether the song was picked in
@@ -31,11 +31,11 @@ func player(st *store.Store) http.HandlerFunc {
 			data, err = catalogSong(r, st)
 		}
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "player", err)
+			web.ServerError(w, "player", err)
 			return
 		}
 		views.Render(w, "player.html", data)
@@ -44,9 +44,9 @@ func player(st *store.Store) http.HandlerFunc {
 
 func audio(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		if !ok {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		err := st.WithAudio(r.Context(), id, func(mime string, sum []byte, audio io.ReadSeeker) error {
@@ -57,11 +57,11 @@ func audio(st *store.Store) http.HandlerFunc {
 			return nil
 		})
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "serve audio", err)
+			web.ServerError(w, "serve audio", err)
 		}
 	}
 }

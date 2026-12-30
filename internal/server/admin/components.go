@@ -3,8 +3,8 @@ package admin
 import (
 	"github.com/quic-go/quic-go"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // connRow is one line of admin_stats.html. User is empty before a login.
@@ -25,7 +25,7 @@ type sampleRow struct {
 
 // adminStatsPage is what admin_stats.html shows.
 type adminStatsPage struct {
-	Nav     shared.Sidebar
+	Nav     web.Sidebar
 	Conns   []connRow
 	History []sampleRow
 }

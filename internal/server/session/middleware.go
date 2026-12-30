@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Attempts a minute, over /login and /register together.
@@ -72,12 +72,12 @@ func RequireSession(st *store.Store, h http.Handler) http.Handler {
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "session", err)
+			web.ServerError(w, "session", err)
 			return
 		}
 		if t := tracking.RequestConn(r); t != nil {
 			t.UserID.Store(userID)
 		}
-		h.ServeHTTP(w, r.WithContext(shared.WithUserID(r.Context(), userID)))
+		h.ServeHTTP(w, r.WithContext(web.WithUserID(r.Context(), userID)))
 	})
 }

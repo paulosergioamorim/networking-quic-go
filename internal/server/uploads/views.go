@@ -3,10 +3,10 @@ package uploads
 import (
 	"embed"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 //go:embed templates
 var templateFS embed.FS
 
-var views = shared.NewViews(templateFS)
+var views = web.NewViews(templateFS)

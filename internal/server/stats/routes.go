@@ -3,17 +3,17 @@ package stats
 import (
 	"net/http"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the page about the user's own connection.
 func Routes(mux *http.ServeMux, st *store.Store) {
 	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
-		nav, err := shared.SidebarFor(r, st, "stats")
+		nav, err := web.SidebarFor(r, st, "stats")
 		if err != nil {
-			shared.ServerError(w, "stats", err)
+			web.ServerError(w, "stats", err)
 			return
 		}
 		page := statsPage{Nav: nav}

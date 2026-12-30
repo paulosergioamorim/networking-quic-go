@@ -10,10 +10,10 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/session"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/stats"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // static holds htmx 2.0.11 (htmx.org on npm) and SortableJS 1.15.7 (sortablejs),
@@ -76,6 +76,6 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	session.SessionRoutes(protected, st)
 	admin.Routes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
-	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { shared.NotFound(w) })
+	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 	return public
 }

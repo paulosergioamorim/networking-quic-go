@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // playerData is what player.html shows.
@@ -50,7 +50,7 @@ func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
 		return playerData{}, store.ErrNotFound
 	}
 	// The track and the one after it.
-	songs, _, err := st.PlaylistPage(r.Context(), shared.UserID(r), id, position-1, 2)
+	songs, _, err := st.PlaylistPage(r.Context(), web.UserID(r), id, position-1, 2)
 	if err != nil {
 		return playerData{}, err
 	}

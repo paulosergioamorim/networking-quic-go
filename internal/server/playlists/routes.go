@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the playlist pages and what changes them.
@@ -41,8 +41,8 @@ func createPlaylist(st *store.Store) http.HandlerFunc {
 			renderPlaylists(w, r, st, http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
-		if _, err := st.CreatePlaylist(r.Context(), shared.UserID(r), name); err != nil {
-			shared.ServerError(w, "create playlist", err)
+		if _, err := st.CreatePlaylist(r.Context(), web.UserID(r), name); err != nil {
+			web.ServerError(w, "create playlist", err)
 			return
 		}
 		http.Redirect(w, r, "/playlists", http.StatusSeeOther)
@@ -51,9 +51,9 @@ func createPlaylist(st *store.Store) http.HandlerFunc {
 
 func showPlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		if !ok {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		renderPlaylist(w, r, st, id, pageSize, http.StatusOK, "")
@@ -63,20 +63,20 @@ func showPlaylist(st *store.Store) http.HandlerFunc {
 // moreTracks answers with the rows that follow position ?after.
 func moreTracks(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		after, err := strconv.Atoi(r.URL.Query().Get("after"))
 		if !ok || err != nil {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		page := playlistPage{ID: id}
 		err = page.tracksAfter(r, st, after, pageSize)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "more tracks", err)
+			web.ServerError(w, "more tracks", err)
 			return
 		}
 		views.Render(w, "track-rows", page)
@@ -85,9 +85,9 @@ func moreTracks(st *store.Store) http.HandlerFunc {
 
 func renamePlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		if !ok {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		name := playlistName(r)
@@ -96,13 +96,13 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 			renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusUnprocessableEntity, unnamedPlaylist)
 			return
 		}
-		err := st.RenamePlaylist(r.Context(), shared.UserID(r), id, name)
+		err := st.RenamePlaylist(r.Context(), web.UserID(r), id, name)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "rename playlist", err)
+			web.ServerError(w, "rename playlist", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusOK, "")
@@ -113,18 +113,18 @@ func renamePlaylist(st *store.Store) http.HandlerFunc {
 // the page that is gone.
 func deletePlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		if !ok {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
-		err := st.DeletePlaylist(r.Context(), shared.UserID(r), id)
+		err := st.DeletePlaylist(r.Context(), web.UserID(r), id)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "delete playlist", err)
+			web.ServerError(w, "delete playlist", err)
 			return
 		}
 		renderPlaylists(w, r, st, http.StatusOK, "")
@@ -134,19 +134,19 @@ func deletePlaylist(st *store.Store) http.HandlerFunc {
 // removeTrack answers with the updated page, of which htmx swaps in the content.
 func removeTrack(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		position, err := strconv.Atoi(r.PathValue("position"))
 		if !ok || err != nil {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
-		err = st.RemoveFromPlaylist(r.Context(), shared.UserID(r), id, position)
+		err = st.RemoveFromPlaylist(r.Context(), web.UserID(r), id, position)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "remove track", err)
+			web.ServerError(w, "remove track", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, shownTracks(r, 0), http.StatusOK, "")
@@ -156,20 +156,20 @@ func removeTrack(st *store.Store) http.HandlerFunc {
 // moveTrack moves the track at {position} to the position in the field "to".
 func moveTrack(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		from, fromErr := strconv.Atoi(r.PathValue("position"))
 		to, toErr := strconv.Atoi(r.PostFormValue("to"))
 		if !ok || fromErr != nil || toErr != nil {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
-		err := st.MoveInPlaylist(r.Context(), shared.UserID(r), id, from, to)
+		err := st.MoveInPlaylist(r.Context(), web.UserID(r), id, from, to)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "move track", err)
+			web.ServerError(w, "move track", err)
 			return
 		}
 		renderPlaylist(w, r, st, id, shownTracks(r, max(from, to)), http.StatusOK, "")
@@ -180,23 +180,23 @@ func moveTrack(st *store.Store) http.HandlerFunc {
 // page, and the music with it, stays.
 func addToPlaylist(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		songID, ok := shared.PathID(r)
+		songID, ok := web.PathID(r)
 		playlistID, err := strconv.ParseInt(r.PostFormValue("playlist"), 10, 64)
 		if !ok || err != nil {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
-		err = st.AddToPlaylist(r.Context(), shared.UserID(r), playlistID, songID)
+		err = st.AddToPlaylist(r.Context(), web.UserID(r), playlistID, songID)
 		var playlist store.Playlist
 		if err == nil {
-			playlist, err = st.Playlist(r.Context(), shared.UserID(r), playlistID)
+			playlist, err = st.Playlist(r.Context(), web.UserID(r), playlistID)
 		}
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "add to playlist", err)
+			web.ServerError(w, "add to playlist", err)
 			return
 		}
 		views.Render(w, "added.html", playlist.Name)

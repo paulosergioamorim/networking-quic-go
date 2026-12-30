@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the admin pages, hidden from everyone else.
@@ -17,7 +17,7 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 	admin := http.NewServeMux()
 	admin.HandleFunc("GET /admin/stats", adminStats(st))
 	admin.HandleFunc("PATCH /admin/songs/{id}", updateSong(st))
-	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { shared.NotFound(w) })
+	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
 	h := requireAdmin(st, admin)
 	mux.Handle("/admin/", h)
@@ -41,7 +41,7 @@ func adminStats(st *store.Store) http.HandlerFunc {
 			row := connRow{Addr: t.Conn.RemoteAddr().String(), Stats: t.Conn.ConnectionStats()}
 			var err error
 			if row.User, err = username(t.UserID.Load()); err != nil {
-				shared.ServerError(w, "admin stats", err)
+				web.ServerError(w, "admin stats", err)
 				return
 			}
 			rows = append(rows, row)
@@ -51,21 +51,21 @@ func adminStats(st *store.Store) http.HandlerFunc {
 		})
 		samples, err := st.ConnSamples(r.Context(), historySize)
 		if err != nil {
-			shared.ServerError(w, "admin stats", err)
+			web.ServerError(w, "admin stats", err)
 			return
 		}
 		var history []sampleRow
 		for _, s := range samples {
 			name, err := username(s.UserID)
 			if err != nil {
-				shared.ServerError(w, "admin stats", err)
+				web.ServerError(w, "admin stats", err)
 				return
 			}
 			history = append(history, sampleRow{User: name, Conn: s.ConnID[:min(8, len(s.ConnID))], ConnSample: s})
 		}
-		nav, err := shared.SidebarFor(r, st, "admin_stats")
+		nav, err := web.SidebarFor(r, st, "admin_stats")
 		if err != nil {
-			shared.ServerError(w, "admin stats", err)
+			web.ServerError(w, "admin stats", err)
 			return
 		}
 		views.Render(w, "admin_stats.html", adminStatsPage{Nav: nav, Conns: rows, History: history})
@@ -76,9 +76,9 @@ func adminStats(st *store.Store) http.HandlerFunc {
 // the request change.
 func updateSong(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := shared.PathID(r)
+		id, ok := web.PathID(r)
 		if !ok {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err := r.ParseForm(); err != nil {
@@ -99,11 +99,11 @@ func updateSong(st *store.Store) http.HandlerFunc {
 		}
 		err := st.UpdateSong(r.Context(), id, title, artist)
 		if errors.Is(err, store.ErrNotFound) {
-			shared.NotFound(w)
+			web.NotFound(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "update song", err)
+			web.ServerError(w, "update song", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

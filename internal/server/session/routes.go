@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/shared"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 const (
@@ -53,7 +53,7 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 		}
 		hash, err := hasher.Hash(r.Context(), password)
 		if err != nil {
-			shared.ServerError(w, "register", err)
+			web.ServerError(w, "register", err)
 			return
 		}
 		id, err := st.CreateUser(r.Context(), r.PostFormValue("username"), hash)
@@ -62,7 +62,7 @@ func register(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "register", err)
+			web.ServerError(w, "register", err)
 			return
 		}
 		startSession(w, r, st, id)
@@ -74,19 +74,19 @@ func login(st *store.Store, hasher *auth.Hasher) http.HandlerFunc {
 		id, hash, err := st.PasswordHash(r.Context(), r.PostFormValue("username"))
 		if errors.Is(err, store.ErrNotFound) {
 			if err := hasher.VerifyMissing(r.Context(), r.PostFormValue("password")); err != nil {
-				shared.ServerError(w, "login", err)
+				web.ServerError(w, "login", err)
 				return
 			}
 			rejectLogin(w)
 			return
 		}
 		if err != nil {
-			shared.ServerError(w, "login", err)
+			web.ServerError(w, "login", err)
 			return
 		}
 		ok, err := hasher.Verify(r.Context(), r.PostFormValue("password"), hash)
 		if err != nil {
-			shared.ServerError(w, "login", err)
+			web.ServerError(w, "login", err)
 			return
 		}
 		if !ok {
@@ -106,7 +106,7 @@ func logout(st *store.Store) http.HandlerFunc {
 			err = st.DeleteSession(r.Context(), c.Value)
 		}
 		if err != nil {
-			shared.ServerError(w, "logout", err)
+			web.ServerError(w, "logout", err)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
@@ -139,7 +139,7 @@ func rehash(ctx context.Context, st *store.Store, hasher *auth.Hasher, userID in
 func startSession(w http.ResponseWriter, r *http.Request, st *store.Store, userID int64) {
 	token, err := st.CreateSession(r.Context(), userID, sessionTTL)
 	if err != nil {
-		shared.ServerError(w, "start session", err)
+		web.ServerError(w, "start session", err)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
