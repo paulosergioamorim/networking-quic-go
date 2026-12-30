@@ -55,7 +55,7 @@
 							<tr>
 								<td data-label="Horário">{{.Time.Format "02/01 15:04:05"}}</td>
 								<td data-label="Usuário">{{.User}}</td>
-								<td data-label="Conexão">{{.Conn}}</td>
+								<td data-label="Conexão">{{printf "%.8s" .ConnID}}</td>
 								<td data-label="RTT">{{millis .SmoothedRTT}}</td>
 								<td data-label="Bytes enviados">{{.BytesSent}}</td>
 								<td data-label="Bytes recebidos">{{.BytesReceived}}</td>

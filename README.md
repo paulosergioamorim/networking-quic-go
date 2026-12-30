@@ -45,7 +45,8 @@ de conexão (RTT, perdas).
 |---|---|
 | `cmd/server` | Linha de comando: `server` (serve), `server import <dir>` e `server admin` |
 | `internal/server` | Montagem das rotas, estáticos e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
-| `internal/server/{admin,player}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
+| `internal/admin` | Estatísticas de todas as conexões e edição do catálogo, só para admins (`domain.go`, `http.go`, `service.go`) |
+| `internal/player` | Áudio e a escolha da próxima música (`http.go`, `service.go`) |
 | `internal/accounts` | Cadastro, login, sessões e papel de admin; mesmos arquivos de `connections` |
 | `internal/connections` | Conexões QUIC ativas, `/stats` e histórico de amostras (`domain.go`, `http.go`, `service.go`, `persistence.go`) |
 | `internal/playlists` | Playlists privadas e a ordem das faixas; mesmos arquivos de `connections` |

@@ -6,11 +6,11 @@ import (
 	"net/http"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
+	"github.com/paulosergioamorim/networking-quic-go/internal/admin"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
+	"github.com/paulosergioamorim/networking-quic-go/internal/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
@@ -74,12 +74,12 @@ func New(st *store.Store, opts ...Option) http.Handler {
 
 	accounts.PublicRoutes(public, users)
 	songs.Routes(protected, catalog, playlistChoices(mixes))
-	player.Routes(protected, catalog, mixes)
+	player.Routes(protected, player.NewService(catalog, mixes))
 	uploads.Routes(protected, uploads.NewService(catalog, cfg.quota), cfg.maxUpload)
 	playlists.Routes(protected, mixes)
 	connections.Routes(protected)
 	accounts.Routes(protected, users)
-	admin.Routes(protected, users, catalog, connections.NewService(st.DB()))
+	admin.Routes(protected, admin.NewService(users, catalog, connections.NewService(st.DB())))
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 	return public
