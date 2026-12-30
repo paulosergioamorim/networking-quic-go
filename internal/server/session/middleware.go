@@ -56,10 +56,10 @@ func clientIP(r *http.Request) string {
 // sends the rest to the login page.
 func RequireSession(st *store.Store, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var userID int64
+		var user store.User
 		c, err := r.Cookie(sessionCookie)
 		if err == nil {
-			userID, err = st.SessionUser(r.Context(), c.Value)
+			user, err = st.SessionUser(r.Context(), c.Value)
 		}
 		if errors.Is(err, http.ErrNoCookie) || errors.Is(err, store.ErrNotFound) {
 			if r.Header.Get("HX-Request") == "true" {
@@ -76,8 +76,8 @@ func RequireSession(st *store.Store, h http.Handler) http.Handler {
 			return
 		}
 		if t := tracking.RequestConn(r); t != nil {
-			t.UserID.Store(userID)
+			t.UserID.Store(user.ID)
 		}
-		h.ServeHTTP(w, r.WithContext(web.WithUserID(r.Context(), userID)))
+		h.ServeHTTP(w, r.WithContext(web.WithUser(r.Context(), web.User{ID: user.ID, Admin: user.Admin})))
 	})
 }

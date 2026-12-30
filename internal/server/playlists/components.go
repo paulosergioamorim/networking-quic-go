@@ -80,11 +80,7 @@ func renderPlaylist(w http.ResponseWriter, r *http.Request, st *store.Store, id 
 		web.ServerError(w, "show playlist", err)
 		return
 	}
-	page.Nav, err = web.SidebarFor(r, st, "playlists")
-	if err != nil {
-		web.ServerError(w, "show playlist", err)
-		return
-	}
+	page.Nav = web.SidebarFor(r, "playlists")
 	views.RenderStatus(w, code, "playlist.html", page)
 }
 
@@ -94,10 +90,5 @@ func renderPlaylists(w http.ResponseWriter, r *http.Request, st *store.Store, co
 		web.ServerError(w, "list playlists", err)
 		return
 	}
-	nav, err := web.SidebarFor(r, st, "playlists")
-	if err != nil {
-		web.ServerError(w, "list playlists", err)
-		return
-	}
-	views.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: nav, Playlists: playlists, Error: formError})
+	views.RenderStatus(w, code, "playlists.html", playlistsPage{Nav: web.SidebarFor(r, "playlists"), Playlists: playlists, Error: formError})
 }

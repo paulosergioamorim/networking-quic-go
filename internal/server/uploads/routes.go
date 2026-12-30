@@ -17,18 +17,11 @@ import (
 // Routes registers the upload of songs.
 func Routes(mux *http.ServeMux, st *store.Store, maxSize, quota int64) {
 	mux.HandleFunc("POST /songs", uploadSong(st, maxSize, quota))
-	mux.HandleFunc("GET /uploads", uploadQueue(st))
+	mux.HandleFunc("GET /uploads", uploadQueue)
 }
 
-func uploadQueue(st *store.Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		nav, err := web.SidebarFor(r, st, "uploads")
-		if err != nil {
-			web.ServerError(w, "uploads", err)
-			return
-		}
-		views.Render(w, "uploads.html", queuePage{Nav: nav})
-	}
+func uploadQueue(w http.ResponseWriter, r *http.Request) {
+	views.Render(w, "uploads.html", queuePage{Nav: web.SidebarFor(r, "uploads")})
 }
 
 func uploadSong(st *store.Store, maxSize, quota int64) http.HandlerFunc {

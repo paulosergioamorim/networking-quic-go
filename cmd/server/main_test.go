@@ -193,9 +193,13 @@ func dbWithUser(t *testing.T) (path string, st *store.Store, id int64) {
 
 func wantAdmin(t *testing.T, st *store.Store, id int64, want bool) {
 	t.Helper()
-	got, err := st.IsAdmin(context.Background(), id)
-	if err != nil || got != want {
-		t.Fatalf("IsAdmin: got %v, err %v; want %v", got, err, want)
+	token, err := st.CreateSession(context.Background(), id, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.SessionUser(context.Background(), token)
+	if err != nil || got.Admin != want {
+		t.Fatalf("admin role: got %v, err %v; want %v", got.Admin, err, want)
 	}
 }
 

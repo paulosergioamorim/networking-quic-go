@@ -41,4 +41,11 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 	if rec := get("/admin/no-such-page"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /admin/no-such-page as an admin: got %d, want 404", rec.Code)
 	}
+
+	if err := st.SetAdmin(context.Background(), "ana", false); err != nil {
+		t.Fatal(err)
+	}
+	if rec := get("/admin/stats"); rec.Code != http.StatusNotFound {
+		t.Errorf("GET /admin/stats after losing the role: got %d, want 404", rec.Code)
+	}
 }

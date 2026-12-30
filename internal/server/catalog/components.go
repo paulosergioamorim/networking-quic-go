@@ -58,10 +58,7 @@ func load(r *http.Request, st *store.Store) (Page, error) {
 	if err != nil {
 		return Page{}, fmt.Errorf("list playlists: %w", err)
 	}
-	nav, err := web.SidebarFor(r, st, "catalog")
-	if err != nil {
-		return Page{}, err
-	}
+	nav := web.SidebarFor(r, "catalog")
 	page := Page{Sort: sort, Total: total, Nav: nav, Playlists: playlists}
 	if len(songs) > pageSize {
 		songs = songs[:pageSize]

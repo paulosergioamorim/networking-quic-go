@@ -54,18 +54,25 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, ttl time.Durati
 	return token, nil
 }
 
-// SessionUser returns the id of the user whose unexpired session token is, or ErrNotFound.
-func (s *Store) SessionUser(ctx context.Context, token string) (int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?`,
-		token, time.Now().Unix()).Scan(&id)
+// User is who a session belongs to.
+type User struct {
+	ID    int64
+	Admin bool
+}
+
+// SessionUser returns the user whose unexpired session token is, or ErrNotFound.
+func (s *Store) SessionUser(ctx context.Context, token string) (User, error) {
+	var user User
+	err := s.db.QueryRowContext(ctx, `
+		SELECT u.id, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token = ? AND s.expires_at > ?`, token, time.Now().Unix()).Scan(&user.ID, &user.Admin)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("session: %w", ErrNotFound)
+		return User{}, fmt.Errorf("session: %w", ErrNotFound)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("session: %w", err)
+		return User{}, fmt.Errorf("session: %w", err)
 	}
-	return id, nil
+	return user, nil
 }
 
 // DeleteSession ends the session token belongs to, if any.
@@ -99,15 +106,6 @@ func (s *Store) SetAdmin(ctx context.Context, username string, admin bool) error
 		return fmt.Errorf("set admin %q: %w", username, ErrNotFound)
 	}
 	return nil
-}
-
-// IsAdmin reports whether the user with userID has the admin role.
-func (s *Store) IsAdmin(ctx context.Context, userID int64) (bool, error) {
-	var admin bool
-	if err := s.db.QueryRowContext(ctx, `SELECT is_admin FROM users WHERE id = ?`, userID).Scan(&admin); err != nil {
-		return false, fmt.Errorf("is admin %d: %w", userID, err)
-	}
-	return admin, nil
 }
 
 // SetPasswordHash replaces the stored password hash of the user with userID.

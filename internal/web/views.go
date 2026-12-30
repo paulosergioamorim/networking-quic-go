@@ -9,8 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 //go:embed templates
@@ -43,9 +41,8 @@ type Sidebar struct {
 	Admin   bool
 }
 
-func SidebarFor(r *http.Request, st *store.Store, current string) (Sidebar, error) {
-	admin, err := st.IsAdmin(r.Context(), UserID(r))
-	return Sidebar{Current: current, Admin: admin}, err
+func SidebarFor(r *http.Request, current string) Sidebar {
+	return Sidebar{Current: current, Admin: RequestUser(r).Admin}
 }
 
 // Render executes the named template into a buffer first, so a failing

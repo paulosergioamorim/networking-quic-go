@@ -19,7 +19,7 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 	admin.HandleFunc("PATCH /admin/songs/{id}", updateSong(st))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
-	h := requireAdmin(st, admin)
+	h := requireAdmin(admin)
 	mux.Handle("/admin/", h)
 	// Registered so that ServeMux does not redirect it to "/admin/" for everyone.
 	mux.Handle("/admin", h)
@@ -63,12 +63,7 @@ func adminStats(st *store.Store) http.HandlerFunc {
 			}
 			history = append(history, sampleRow{User: name, Conn: s.ConnID[:min(8, len(s.ConnID))], ConnSample: s})
 		}
-		nav, err := web.SidebarFor(r, st, "admin_stats")
-		if err != nil {
-			web.ServerError(w, "admin stats", err)
-			return
-		}
-		views.Render(w, "admin_stats.html", adminStatsPage{Nav: nav, Conns: rows, History: history})
+		views.Render(w, "admin_stats.html", adminStatsPage{Nav: web.SidebarFor(r, "admin_stats"), Conns: rows, History: history})
 	}
 }
 

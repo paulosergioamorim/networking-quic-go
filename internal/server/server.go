@@ -72,7 +72,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	player.Routes(protected, st)
 	uploads.Routes(protected, st, cfg.maxUpload, cfg.quota)
 	playlists.Routes(protected, st)
-	stats.Routes(protected, st)
+	stats.Routes(protected)
 	session.SessionRoutes(protected, st)
 	admin.Routes(protected, st)
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.

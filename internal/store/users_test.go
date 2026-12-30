@@ -13,12 +13,17 @@ import (
 func TestSetAdminGrantsAndRevokes(t *testing.T) {
 	st, userID := storeWithUser(t)
 	ctx := context.Background()
+	token, err := st.CreateSession(ctx, userID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
 
+	// The same session throughout: a change of role needs no new login.
 	check := func(want bool) {
 		t.Helper()
-		got, err := st.IsAdmin(ctx, userID)
-		if err != nil || got != want {
-			t.Fatalf("IsAdmin: got %v, err %v; want %v", got, err, want)
+		got, err := st.SessionUser(ctx, token)
+		if err != nil || got.Admin != want {
+			t.Fatalf("admin role of the session's user: got %v, err %v; want %v", got.Admin, err, want)
 		}
 	}
 
@@ -64,8 +69,8 @@ func TestSessionFindsItsUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := st.SessionUser(ctx, token)
-	if err != nil || got != userID {
-		t.Fatalf("SessionUser: got user %d, err %v; want user %d", got, err, userID)
+	if err != nil || got.ID != userID {
+		t.Fatalf("SessionUser: got user %d, err %v; want user %d", got.ID, err, userID)
 	}
 }
 
