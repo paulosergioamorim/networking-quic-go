@@ -54,7 +54,6 @@ de conexão (RTT, perdas).
 | `internal/web` | Templates comuns, renderização, sidebar, usuário da requisição e resposta aos erros dos handlers |
 | `internal/apperr` | Erros comuns às funcionalidades (`ErrNotFound`) |
 | `internal/database` | SQLite: abertura, schema, transações e acesso de baixo nível para blob I/O |
-| `internal/store` | Resto da divisão anterior: abre o banco e o empresta às funcionalidades |
 | `internal/uploads` | Envio pela web e importação de diretório: tags ID3, duração e limites (`domain.go`, `http.go`, `service.go`) |
 | `internal/mp3` | Leitura de frames MP3: validação e duração (layout do formato em `doc.go`) |
 

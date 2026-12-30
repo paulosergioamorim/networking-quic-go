@@ -25,6 +25,24 @@ playlists privadas e as ouve no navegador. Reescrita do projeto
 - **SQLite sem cgo: `github.com/ncruces/go-sqlite3`.** Escolhido pelo blob I/O
   incremental (ler e escrever blobs sem carregá-los inteiros na memória).
   `PRAGMA journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout`.
+- **Pacotes por funcionalidade.** Cada uma reúne suas rotas, regras, SQL e templates em
+  `internal/<nome>` e só ela escreve nas próprias tabelas:
+
+  | Pacote | Tabelas | Depende de |
+  |---|---|---|
+  | `connections` | `conn_samples` | — |
+  | `accounts` | `users`, `sessions` | `connections` |
+  | `songs` | `songs`, `song_data` | — |
+  | `playlists` | `playlists`, `playlist_songs` | `songs` |
+  | `uploads` | — | `songs` |
+  | `player` | — | `songs`, `playlists` |
+  | `admin` | — | `accounts`, `connections`, `songs` |
+
+  - `internal/server` monta todas. O que `songs` precisa de `playlists` (tirar das
+    playlists a música removida, listar as playlists no menu) chega por funções que ele
+    passa, para não haver ciclo.
+  - A única leitura de tabela alheia é o `JOIN` de `playlists` com `songs`.
+  - O schema inteiro fica em `internal/database`.
 
 ## Modelo de dados (esboço)
 

@@ -38,6 +38,21 @@ Comece cada fase por uma **tracer bullet**: o caminho mais fino de ponta a ponta
 - Erros embrulhados com contexto: `fmt.Errorf("open blob %d: %w", id, err)`.
 - Identificadores e comentários em inglês; documentação em português.
 
+## Pacotes
+
+Cada funcionalidade é um pacote em `internal/`, com os arquivos de que precisar:
+
+- `domain.go`: tipos e erros do domínio.
+- `http.go`: `Routes`, que registra os handlers no mux, middlewares e dados dos
+  templates. Só ele conhece HTTP.
+- `service.go`: `Service`, com as regras. Um método do repositório sem regra é promovido
+  por embedding, sem wrapper.
+- `persistence.go`: SQL e conversão de linhas. Uma regra que precisa valer dentro da
+  transação (cota, ordem das faixas) fica aqui.
+
+Handlers são `web.HandlerFunc`: devolvem o erro que não sabem tratar. Quem depende de
+quem e quem escreve em cada tabela: `SCOPE.md`.
+
 ## Templates
 
 Formate os templates HTML à mão ao escrevê-los, sem formatador automático:
