@@ -81,7 +81,7 @@ conn_samples(conn_id, user_id, ts, min_rtt_us, srtt_us, rttvar_us,
 - Na página Envios, um envio que falhou mostra título e artista para corrigir antes de
   tentar de novo.
 - Limites (tamanho por arquivo, cota por usuário) são flags do servidor.
-- Pacotes: `internal/upload` (receber, inspecionar) separado de `internal/store`.
+- Pacotes: `internal/uploads` recebe e inspeciona; quem grava é `internal/songs`.
 
 ### Listagem
 - Catálogo e faixas de playlist vêm de 50 em 50, com paginação por cursor (keyset).

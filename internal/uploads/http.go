@@ -1,7 +1,7 @@
 package uploads
 
 import (
-	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,21 +10,30 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/upload"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
-// Routes registers the upload of songs.
-func Routes(mux *http.ServeMux, catalog *songs.Service, maxSize, quota int64) {
-	mux.Handle("POST /songs", uploadSong(catalog, maxSize, quota))
-	mux.HandleFunc("GET /uploads", uploadQueue)
+//go:embed templates
+var templateFS embed.FS
+
+var views = web.NewViews(templateFS)
+
+// queuePage is what uploads.html shows.
+type queuePage struct {
+	Nav web.Sidebar
 }
 
-func uploadQueue(w http.ResponseWriter, r *http.Request) {
+// Routes registers the upload of songs, in requests of up to maxSize bytes.
+func Routes(mux *http.ServeMux, svc *Service, maxSize int64) {
+	mux.Handle("POST /songs", uploadSong(svc, maxSize))
+	mux.HandleFunc("GET /uploads", showQueue)
+}
+
+func showQueue(w http.ResponseWriter, r *http.Request) {
 	views.Render(w, "uploads.html", queuePage{Nav: web.SidebarFor(r, "uploads")})
 }
 
-func uploadSong(catalog *songs.Service, maxSize, quota int64) web.HandlerFunc {
+func uploadSong(svc *Service, maxSize int64) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 		form, err := r.MultipartReader()
@@ -32,7 +41,7 @@ func uploadSong(catalog *songs.Service, maxSize, quota int64) web.HandlerFunc {
 			http.Error(w, "expected a multipart form", http.StatusBadRequest)
 			return nil
 		}
-		result, err := addUpload(r.Context(), catalog, web.UserID(r), quota, form)
+		result, err := uploadForm(r, svc, form)
 		var tooLarge *http.MaxBytesError
 		switch {
 		case err == nil:
@@ -47,9 +56,9 @@ func uploadSong(catalog *songs.Service, maxSize, quota int64) web.HandlerFunc {
 			uploadError(w, http.StatusUnprocessableEntity, "Escolha um arquivo MP3.")
 		case errors.Is(err, mp3.ErrNotMP3):
 			uploadError(w, http.StatusUnprocessableEntity, "O arquivo não é um MP3.")
-		case errors.Is(err, upload.ErrTitleTooLong):
+		case errors.Is(err, ErrTitleTooLong):
 			uploadError(w, http.StatusUnprocessableEntity, "Título grande demais.")
-		case errors.Is(err, upload.ErrArtistTooLong):
+		case errors.Is(err, ErrArtistTooLong):
 			uploadError(w, http.StatusUnprocessableEntity, "Nome do artista grande demais.")
 		default:
 			return err
@@ -60,13 +69,13 @@ func uploadSong(catalog *songs.Service, maxSize, quota int64) web.HandlerFunc {
 
 var errNoFile = errors.New("no file in the form")
 
-// addUpload reads the whole form before adding the file, so that the title and
+// uploadForm reads the whole form before uploading the file, so that the title and
 // artist fields count wherever they come.
-func addUpload(ctx context.Context, catalog *songs.Service, userID, quota int64, reader *multipart.Reader) (uploadResult, error) {
+func uploadForm(r *http.Request, svc *Service, reader *multipart.Reader) (Result, error) {
 	// With no memory for files, ReadForm writes each one to a temporary file.
 	form, err := reader.ReadForm(0)
 	if err != nil {
-		return uploadResult{}, fmt.Errorf("read form: %w", err)
+		return Result{}, fmt.Errorf("read form: %w", err)
 	}
 	defer func() {
 		if err := form.RemoveAll(); err != nil {
@@ -78,13 +87,13 @@ func addUpload(ctx context.Context, catalog *songs.Service, userID, quota int64,
 	// takes as a text field.
 	files := form.File["file"]
 	if len(files) == 0 {
-		return uploadResult{}, errNoFile
+		return Result{}, errNoFile
 	}
-	file, err := files[0].Open()
+	content, err := files[0].Open()
 	if err != nil {
-		return uploadResult{}, fmt.Errorf("open %q: %w", files[0].Filename, err)
+		return Result{}, fmt.Errorf("open %q: %w", files[0].Filename, err)
 	}
-	defer func() { _ = file.Close() }()
+	defer func() { _ = content.Close() }()
 
 	value := func(name string) string {
 		if values := form.Value[name]; len(values) > 0 {
@@ -92,11 +101,26 @@ func addUpload(ctx context.Context, catalog *songs.Service, userID, quota int64,
 		}
 		return ""
 	}
-	id, added, err := upload.Add(ctx, catalog, file, files[0].Size, files[0].Filename, userID,
-		value("title"), value("artist"), songs.WithinQuota(quota))
-	if err != nil {
-		return uploadResult{}, err
+	return svc.Upload(r.Context(), web.UserID(r), File{
+		Content: content,
+		Size:    files[0].Size,
+		Name:    files[0].Filename,
+		Title:   value("title"),
+		Artist:  value("artist"),
+	})
+}
+
+// uploaded answers a successful upload. A song that was added has the catalog,
+// if it is showing, load itself again.
+func uploaded(w http.ResponseWriter, result Result) {
+	code := http.StatusOK
+	if result.Added {
+		w.Header().Set("HX-Trigger", "catalog-changed")
+		code = http.StatusCreated
 	}
-	song, err := catalog.Get(ctx, id)
-	return uploadResult{Song: song, Added: added}, err
+	views.RenderStatus(w, code, "upload_result.html", result)
+}
+
+func uploadError(w http.ResponseWriter, code int, msg string) {
+	views.RenderStatus(w, code, "upload_error.html", msg)
 }

@@ -15,11 +15,11 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
-	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 )
 
 // Usage:
@@ -60,7 +60,8 @@ func runImport(args []string) error {
 		return err
 	}
 	defer st.Close()
-	report, err := importer.Dir(context.Background(), songs.NewService(st.DB(), playlists.ForgetSong), fs.Arg(0))
+	catalog := songs.NewService(st.DB(), playlists.ForgetSong)
+	report, err := uploads.NewService(catalog, server.DefaultQuota).ImportDir(context.Background(), fs.Arg(0))
 	for _, skip := range report.Skipped {
 		slog.Warn("skipped", "file", skip.Path, "err", skip.Err)
 	}

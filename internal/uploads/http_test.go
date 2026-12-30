@@ -417,6 +417,29 @@ func TestUploadWithOversizedFieldRejected(t *testing.T) {
 	wantUploadError(t, rec, http.StatusRequestEntityTooLarge, "Formulário grande demais.")
 }
 
+func TestUploadWithLongTitleOrArtistRejected(t *testing.T) {
+	h := servertest.WithSession(t, server.New(servertest.NewStore(t)))
+	for field, msg := range map[string]string{
+		"title":  "Título grande demais.",
+		"artist": "Nome do artista grande demais.",
+	} {
+		body := &bytes.Buffer{}
+		form := multipart.NewWriter(body)
+		form.WriteField(field, strings.Repeat("a", 201))
+		part, err := form.CreateFormFile("file", "song.mp3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		part.Write(servertest.MP3Audio())
+		form.Close()
+		req := httptest.NewRequest(http.MethodPost, "/songs", body)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		wantUploadError(t, rec, http.StatusUnprocessableEntity, msg)
+	}
+}
+
 // Each file picked is sent by upload.js in its own POST /songs, so that the size
 // limit, the quota and the errors stay per file.
 func TestCatalogUploadsFilesAndFolders(t *testing.T) {

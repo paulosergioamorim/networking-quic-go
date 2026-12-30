@@ -1,25 +1,67 @@
-package importer_test
+package uploads_test
 
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"errors"
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/mp3"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 )
 
-func TestDirAddsEachMP3(t *testing.T) {
+func newService(st *store.Store) *uploads.Service {
+	return uploads.NewService(servertest.Songs(st), 1<<20)
+}
+
+func TestUploadLimitsTitleAndArtist(t *testing.T) {
+	// Counted in code points: each "á" takes two bytes.
+	longest := strings.Repeat("á", 200)
+	for _, tt := range []struct {
+		name, title, artist string
+		err                 error
+	}{
+		{"longest allowed", longest, longest, nil},
+		{"title too long", longest + "á", "", uploads.ErrTitleTooLong},
+		{"artist too long", "", longest + "á", uploads.ErrArtistTooLong},
+		{"spaces around do not count", " " + longest + " ", " " + longest + " ", nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			st := servertest.NewStore(t)
+			ctx := context.Background()
+			userID, err := servertest.Accounts(st).CreateUser(ctx, "ana", "hash")
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := newService(st).Upload(ctx, userID, uploads.File{
+				Content: bytes.NewReader(mp3Frames), Size: int64(len(mp3Frames)), Name: "a.mp3", Title: tt.title, Artist: tt.artist,
+			})
+			if !errors.Is(err, tt.err) {
+				t.Fatalf("Upload: got err %v, want %v", err, tt.err)
+			}
+			if tt.err == nil {
+				if result.Song.Title != longest || result.Song.Artist != longest {
+					t.Fatalf("Upload: got %+v, want the title and artist as given", result.Song)
+				}
+				return
+			}
+			if n, err := servertest.Songs(st).Count(ctx); err != nil || n != 0 {
+				t.Fatalf("songs after a rejected upload: got %d, err %v; want none", n, err)
+			}
+		})
+	}
+}
+
+func TestImportDirAddsEachMP3(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "tagged.mp3", id3v23(map[string]string{"TIT2": "Song Title", "TPE1": "The Artist"}))
+	writeFile(t, dir, "tagged.mp3", append(id3Tag(map[string]string{"TIT2": "Song Title", "TPE1": "The Artist"}), mp3Frames...))
 	writeFile(t, dir, "Untagged Name.mp3", mp3Frames)
 
 	got := map[string]string{}
@@ -32,7 +74,7 @@ func TestDirAddsEachMP3(t *testing.T) {
 	}
 }
 
-func TestDirRecordsDuration(t *testing.T) {
+func TestImportDirRecordsDuration(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "long.mp3", bytes.Repeat(mp3Frames, 100))
 	writeFile(t, dir, "short.mp3", bytes.Repeat(mp3Frames, 50))
@@ -48,21 +90,18 @@ func TestDirRecordsDuration(t *testing.T) {
 	}
 }
 
-func TestDirSkipsNonMP3(t *testing.T) {
+func TestImportDirSkipsNonMP3(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "good.mp3", mp3Frames)
 	writeFile(t, dir, "fake.mp3", []byte("just some text, no audio here"))
 
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := servertest.NewStore(t)
+	svc := newService(st)
 	ctx := context.Background()
 
-	report, err := importer.Dir(ctx, servertest.Songs(st), dir)
+	report, err := svc.ImportDir(ctx, dir)
 	if err != nil {
-		t.Fatalf("Dir with a non-MP3 file: got err %v, want it skipped", err)
+		t.Fatalf("ImportDir with a non-MP3 file: got err %v, want it skipped", err)
 	}
 	if report.Added != 1 || len(report.Skipped) != 1 ||
 		filepath.Base(report.Skipped[0].Path) != "fake.mp3" || !errors.Is(report.Skipped[0].Err, mp3.ErrNotMP3) {
@@ -78,19 +117,16 @@ func TestDirSkipsNonMP3(t *testing.T) {
 	}
 }
 
-func TestDirReportsExistingSongs(t *testing.T) {
+func TestImportDirReportsExistingSongs(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "song.mp3", mp3Frames)
 	writeFile(t, dir, "copy.mp3", mp3Frames)
 
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := servertest.NewStore(t)
+	svc := newService(st)
 	ctx := context.Background()
 
-	report, err := importer.Dir(ctx, servertest.Songs(st), dir)
+	report, err := svc.ImportDir(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +134,7 @@ func TestDirReportsExistingSongs(t *testing.T) {
 		t.Fatalf("got report %+v, want 1 added and 1 existing", report)
 	}
 
-	report, err = importer.Dir(ctx, servertest.Songs(st), dir)
+	report, err = svc.ImportDir(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,14 +147,11 @@ func TestDirReportsExistingSongs(t *testing.T) {
 func importDir(t *testing.T, dir string) []songs.Song {
 	t.Helper()
 
-	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
+	st := servertest.NewStore(t)
+	svc := newService(st)
 	ctx := context.Background()
 
-	if _, err := importer.Dir(ctx, servertest.Songs(st), dir); err != nil {
+	if _, err := svc.ImportDir(ctx, dir); err != nil {
 		t.Fatal(err)
 	}
 	songs, err := servertest.Songs(st).Page(ctx, songs.ByTitle, nil, 10)
@@ -131,21 +164,6 @@ func importDir(t *testing.T, dir string) []songs.Song {
 // mp3Frames stands in for audio: a frame header (MPEG-1 Layer III, 128 kbit/s,
 // 44.1 kHz) followed by padding. Tag reading does not decode it.
 var mp3Frames = append([]byte{0xFF, 0xFB, 0x90, 0x64}, make([]byte, 413)...)
-
-// id3v23 builds an ID3v2.3 tag holding Latin-1 text frames, followed by mp3Frames.
-func id3v23(frames map[string]string) []byte {
-	var body bytes.Buffer
-	for id, text := range frames {
-		body.WriteString(id)
-		binary.Write(&body, binary.BigEndian, uint32(1+len(text)))
-		body.Write([]byte{0, 0, 0}) // frame flags, then the ISO-8859-1 encoding byte
-		body.WriteString(text)
-	}
-	n := body.Len()
-	// The tag size is a 28-bit "syncsafe" integer: 7 bits per byte (ID3v2.3, section 3.1).
-	header := []byte{'I', 'D', '3', 3, 0, 0, byte(n >> 21 & 0x7F), byte(n >> 14 & 0x7F), byte(n >> 7 & 0x7F), byte(n & 0x7F)}
-	return append(append(header, body.Bytes()...), mp3Frames...)
-}
 
 func writeFile(t *testing.T, dir, name string, data []byte) {
 	t.Helper()

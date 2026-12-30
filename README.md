@@ -45,7 +45,7 @@ de conexão (RTT, perdas).
 |---|---|
 | `cmd/server` | Linha de comando: `server` (serve), `server import <dir>` e `server admin` |
 | `internal/server` | Montagem das rotas, estáticos e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
-| `internal/server/{admin,player,uploads}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
+| `internal/server/{admin,player}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
 | `internal/accounts` | Cadastro, login, sessões e papel de admin; mesmos arquivos de `connections` |
 | `internal/connections` | Conexões QUIC ativas, `/stats` e histórico de amostras (`domain.go`, `http.go`, `service.go`, `persistence.go`) |
 | `internal/playlists` | Playlists privadas e a ordem das faixas; mesmos arquivos de `connections` |
@@ -54,7 +54,7 @@ de conexão (RTT, perdas).
 | `internal/apperr` | Erros comuns às funcionalidades (`ErrNotFound`) |
 | `internal/database` | SQLite: abertura, schema, transações e acesso de baixo nível para blob I/O |
 | `internal/store` | Resto da divisão anterior: abre o banco e o empresta às funcionalidades |
-| `internal/importer` | Importa um diretório de MP3: tags ID3, duração e deduplicação |
+| `internal/uploads` | Envio pela web e importação de diretório: tags ID3, duração e limites (`domain.go`, `http.go`, `service.go`) |
 | `internal/mp3` | Leitura de frames MP3: validação e duração (layout do formato em `doc.go`) |
 
 ## Tecnologias

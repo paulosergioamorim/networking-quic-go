@@ -11,9 +11,9 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
@@ -75,7 +75,7 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	accounts.PublicRoutes(public, users)
 	songs.Routes(protected, catalog, playlistChoices(mixes))
 	player.Routes(protected, catalog, mixes)
-	uploads.Routes(protected, catalog, cfg.maxUpload, cfg.quota)
+	uploads.Routes(protected, uploads.NewService(catalog, cfg.quota), cfg.maxUpload)
 	playlists.Routes(protected, mixes)
 	connections.Routes(protected)
 	accounts.Routes(protected, users)
