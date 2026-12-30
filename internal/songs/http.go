@@ -31,6 +31,7 @@ type catalogPage struct {
 	Playlists []PlaylistChoice // of the user
 	Total     int              // songs in the catalog, not only in Rows
 	Rows      []row
+	First     bool        // whether Rows start the catalog
 	More      string      // path of the rows that follow, if any
 	Nav       web.Sidebar // Nav.Admin may also edit titles and artists
 }
@@ -46,22 +47,18 @@ type row struct {
 
 // Routes registers the catalog page, its further rows and the removal of songs.
 func Routes(mux *http.ServeMux, svc *Service, playlists PlaylistsFunc) {
-	mux.Handle("GET /{$}", catalog(svc, playlists, "catalog.html"))
-	mux.Handle("GET /songs", catalog(svc, playlists, "catalog_rows"))
+	mux.Handle("GET /{$}", showCatalog(svc, playlists, "catalog.html"))
+	mux.Handle("GET /songs", showCatalog(svc, playlists, "catalog_rows"))
 	mux.Handle("DELETE /songs/{id}", removeSong(svc))
 }
 
-func catalog(svc *Service, playlists PlaylistsFunc, template string) web.HandlerFunc {
+func showCatalog(svc *Service, playlists PlaylistsFunc, template string) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		page, err := load(r, svc, playlists)
+		page, err := loadCatalogPage(r, svc, playlists)
 		if err != nil {
 			return err
 		}
-		// The first rows replace the list, so the count goes along.
-		views.Render(w, template, struct {
-			catalogPage
-			First bool
-		}{page, cursor(r) == nil})
+		views.Render(w, template, page)
 		return nil
 	}
 }
@@ -96,11 +93,12 @@ func cursor(r *http.Request) *Song {
 	return &Song{ID: id, Title: q.Get("title"), Artist: q.Get("artist")}
 }
 
-// load reads the page of the catalog that the query of r asks for, as its user
+// loadCatalogPage reads the page of the catalog that the query of r asks for, as its user
 // sees it.
-func load(r *http.Request, svc *Service, playlistsOf PlaylistsFunc) (catalogPage, error) {
+func loadCatalogPage(r *http.Request, svc *Service, playlistsOf PlaylistsFunc) (catalogPage, error) {
 	sort := ParseSort(r.URL.Query().Get("sort"))
-	listing, err := svc.List(r.Context(), sort, cursor(r))
+	after := cursor(r)
+	listing, err := svc.List(r.Context(), sort, after)
 	if err != nil {
 		return catalogPage{}, err
 	}
@@ -109,7 +107,13 @@ func load(r *http.Request, svc *Service, playlistsOf PlaylistsFunc) (catalogPage
 	if err != nil {
 		return catalogPage{}, fmt.Errorf("list playlists: %w", err)
 	}
-	page := catalogPage{Sort: sort, Total: listing.Total, Nav: web.SidebarFor(r, "catalog"), Playlists: playlists}
+	page := catalogPage{
+		Sort:      sort,
+		Playlists: playlists,
+		Total:     listing.Total,
+		First:     after == nil,
+		Nav:       web.SidebarFor(r, "catalog"),
+	}
 	if listing.More {
 		last := listing.Songs[len(listing.Songs)-1]
 		page.More = "/songs?" + url.Values{

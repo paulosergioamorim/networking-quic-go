@@ -50,6 +50,7 @@
 
 {{define "catalog_rows"}}
 	{{template "song-rows" .}}
+	{{/* The first rows replace the list, so the count goes along. */}}
 	{{if .First}}
 		{{template "song-count-oob" .Total}}
 	{{end}}
