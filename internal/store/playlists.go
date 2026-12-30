@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/ncruces/go-sqlite3"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 )
 
 type Playlist struct {
@@ -149,13 +151,7 @@ func (s *Store) DeletePlaylist(ctx context.Context, userID, id int64) error {
 // userID, keeping positions contiguous. It returns ErrNotFound if there is no
 // such track or the playlist is not the user's.
 func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64, position int) error {
-	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
-		tx, err := c.BeginImmediate()
-		if err != nil {
-			return err
-		}
-		defer tx.End(&err)
-
+	err := s.db.Write(ctx, func(c *sqlite3.Conn) error {
 		if err := requireTrack(c, userID, playlistID, position); err != nil {
 			return err
 		}
@@ -171,13 +167,7 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64
 // playlistID of userID, shifting the ones in between. It returns ErrNotFound if
 // either position has no track or the playlist is not the user's.
 func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, from, to int) error {
-	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
-		tx, err := c.BeginImmediate()
-		if err != nil {
-			return err
-		}
-		defer tx.End(&err)
-
+	err := s.db.Write(ctx, func(c *sqlite3.Conn) error {
 		for _, position := range []int{from, to} {
 			if err := requireTrack(c, userID, playlistID, position); err != nil {
 				return err
@@ -189,7 +179,7 @@ func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, fr
 		if to < from {
 			step = -1
 		}
-		return exec(c, `
+		return database.Exec(c, `
 			UPDATE playlist_songs AS ps SET song_id = src.song_id
 			FROM playlist_songs AS src
 			WHERE ps.playlist_id = ?1 AND ps.position BETWEEN min(?2, ?3) AND max(?2, ?3)
@@ -208,7 +198,7 @@ func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, fr
 func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
 	// Songs move back and the last row goes, so no position is rewritten and
 	// the primary key cannot collide halfway through.
-	err := exec(c, `
+	err := database.Exec(c, `
 		UPDATE playlist_songs AS ps SET song_id = next.song_id
 		FROM playlist_songs AS next
 		WHERE ps.playlist_id = ? AND ps.position >= ?
@@ -217,7 +207,7 @@ func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
 	if err != nil {
 		return err
 	}
-	return exec(c, `
+	return database.Exec(c, `
 		DELETE FROM playlist_songs WHERE playlist_id = ?1
 			AND position = (SELECT MAX(position) FROM playlist_songs WHERE playlist_id = ?1)`,
 		playlistID)
@@ -226,7 +216,7 @@ func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
 // requireTrack returns ErrNotFound unless userID owns playlist playlistID and it
 // has a track at position.
 func requireTrack(c *sqlite3.Conn, userID, playlistID int64, position int) error {
-	found, err := queryRow(c, `
+	found, err := database.QueryRow(c, `
 		SELECT 1 FROM playlist_songs ps JOIN playlists p ON p.id = ps.playlist_id
 		WHERE p.id = ? AND p.user_id = ? AND ps.position = ?`,
 		func(*sqlite3.Stmt) {}, playlistID, userID, position)

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/ncruces/go-sqlite3"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 )
 
 // errDuplicate rolls back an AddSong whose audio the catalog already holds.
@@ -64,20 +66,14 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		opt(&cfg)
 	}
 	var existing int64
-	err = s.raw(ctx, func(c *sqlite3.Conn) (err error) {
-		tx, err := c.BeginImmediate()
-		if err != nil {
-			return err
-		}
-		defer tx.End(&err)
-
-		err = exec(c, `INSERT INTO songs (title, artist, duration_ms, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0))`,
+	err = s.db.Write(ctx, func(c *sqlite3.Conn) error {
+		err := database.Exec(c, `INSERT INTO songs (title, artist, duration_ms, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0))`,
 			song.Title, song.Artist, song.Duration.Milliseconds(), song.Mime, size, song.UploadedBy)
 		if err != nil {
 			return err
 		}
 		id = c.LastInsertRowID()
-		if err := exec(c, `INSERT INTO song_data (song_id, data) VALUES (?, ?)`, id, zeroBlob(size)); err != nil {
+		if err := database.Exec(c, `INSERT INTO song_data (song_id, data) VALUES (?, ?)`, id, database.ZeroBlob(size)); err != nil {
 			return err
 		}
 
@@ -98,7 +94,7 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		}
 		sum := hash.Sum(nil)
 
-		found, err := queryRow(c, `SELECT id FROM songs WHERE sha256 = ?`,
+		found, err := database.QueryRow(c, `SELECT id FROM songs WHERE sha256 = ?`,
 			func(row *sqlite3.Stmt) { existing = row.ColumnInt64(0) }, sum)
 		if err != nil {
 			return err
@@ -109,7 +105,7 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		// Checked after the duplicate, which takes no space, and inside the
 		// transaction, so that concurrent uploads cannot both fit in the same room.
 		var used int64
-		_, err = queryRow(c, `SELECT SUM(size) FROM songs WHERE uploaded_by = ?`,
+		_, err = database.QueryRow(c, `SELECT SUM(size) FROM songs WHERE uploaded_by = ?`,
 			func(row *sqlite3.Stmt) { used = row.ColumnInt64(0) }, song.UploadedBy)
 		if err != nil {
 			return err
@@ -117,7 +113,7 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 		if used > cfg.quota {
 			return ErrQuotaExceeded
 		}
-		return exec(c, `UPDATE songs SET sha256 = ? WHERE id = ?`, sum, id)
+		return database.Exec(c, `UPDATE songs SET sha256 = ? WHERE id = ?`, sum, id)
 	})
 	if errors.Is(err, errDuplicate) {
 		return existing, false, nil
@@ -131,10 +127,10 @@ func (s *Store) AddSong(ctx context.Context, song Song, data io.Reader, size int
 // WithAudio calls fn with the audio of song id and its SHA-256. The reader is only valid
 // during fn: the blob is bound to a connection held for fn's duration.
 func (s *Store) WithAudio(ctx context.Context, id int64, fn func(mime string, sum []byte, audio io.ReadSeeker) error) error {
-	err := s.raw(ctx, func(c *sqlite3.Conn) error {
+	err := s.db.Raw(ctx, func(c *sqlite3.Conn) error {
 		var mime string
 		var sum []byte
-		found, err := queryRow(c, `SELECT mime, sha256 FROM songs WHERE id = ?`,
+		found, err := database.QueryRow(c, `SELECT mime, sha256 FROM songs WHERE id = ?`,
 			func(row *sqlite3.Stmt) { mime, sum = row.ColumnText(0), row.ColumnBlob(1, nil) }, id)
 		if err != nil {
 			return err
@@ -267,17 +263,11 @@ func (s *Store) DeleteSong(ctx context.Context, id int64, opts ...DeleteOption) 
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	err := s.raw(ctx, func(c *sqlite3.Conn) (err error) {
-		tx, err := c.BeginImmediate()
-		if err != nil {
-			return err
-		}
-		defer tx.End(&err)
-
+	err := s.db.Write(ctx, func(c *sqlite3.Conn) error {
 		// Checked inside the transaction: SQLite may give the id of a removed
 		// song to the next one, which can be someone else's.
 		var uploader int64
-		found, err := queryRow(c, `SELECT COALESCE(uploaded_by, 0) FROM songs WHERE id = ?`,
+		found, err := database.QueryRow(c, `SELECT COALESCE(uploaded_by, 0) FROM songs WHERE id = ?`,
 			func(row *sqlite3.Stmt) { uploader = row.ColumnInt64(0) }, id)
 		if err != nil {
 			return err
@@ -290,7 +280,7 @@ func (s *Store) DeleteSong(ctx context.Context, id int64, opts ...DeleteOption) 
 		for {
 			var playlistID int64
 			var position int
-			found, err := queryRow(c, `SELECT playlist_id, position FROM playlist_songs WHERE song_id = ? LIMIT 1`,
+			found, err := database.QueryRow(c, `SELECT playlist_id, position FROM playlist_songs WHERE song_id = ? LIMIT 1`,
 				func(row *sqlite3.Stmt) { playlistID, position = row.ColumnInt64(0), row.ColumnInt(1) }, id)
 			if err != nil {
 				return err
@@ -302,7 +292,7 @@ func (s *Store) DeleteSong(ctx context.Context, id int64, opts ...DeleteOption) 
 				return err
 			}
 		}
-		return exec(c, `DELETE FROM songs WHERE id = ?`, id)
+		return database.Exec(c, `DELETE FROM songs WHERE id = ?`, id)
 	})
 	if err != nil {
 		return fmt.Errorf("delete song %d: %w", id, err)

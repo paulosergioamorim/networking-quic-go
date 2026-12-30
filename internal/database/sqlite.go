@@ -1,4 +1,4 @@
-package store
+package database
 
 import (
 	"fmt"
@@ -9,11 +9,11 @@ import (
 // Helpers for the low-level connection that blob I/O requires, where
 // database/sql's Exec and QueryRow are not available.
 
-// zeroBlob binds as a blob of n zero bytes, reserved for incremental writing.
-type zeroBlob int64
+// ZeroBlob binds as a blob of n zero bytes, reserved for incremental writing.
+type ZeroBlob int64
 
-// exec runs query with args bound in order.
-func exec(c *sqlite3.Conn, query string, args ...any) error {
+// Exec runs query with args bound in order.
+func Exec(c *sqlite3.Conn, query string, args ...any) error {
 	stmt, err := prepare(c, query, args)
 	if err != nil {
 		return err
@@ -22,9 +22,9 @@ func exec(c *sqlite3.Conn, query string, args ...any) error {
 	return stmt.Exec()
 }
 
-// queryRow runs query with args bound in order and, if it yields a row, calls
+// QueryRow runs query with args bound in order and, if it yields a row, calls
 // scan on it. found reports whether there was a row.
-func queryRow(c *sqlite3.Conn, query string, scan func(*sqlite3.Stmt), args ...any) (found bool, err error) {
+func QueryRow(c *sqlite3.Conn, query string, scan func(*sqlite3.Stmt), args ...any) (found bool, err error) {
 	stmt, err := prepare(c, query, args)
 	if err != nil {
 		return false, err
@@ -61,7 +61,7 @@ func bind(stmt *sqlite3.Stmt, param int, arg any) error {
 		return stmt.BindInt64(param, int64(v))
 	case []byte:
 		return stmt.BindBlob(param, v)
-	case zeroBlob:
+	case ZeroBlob:
 		return stmt.BindZeroBlob(param, int64(v))
 	default:
 		return fmt.Errorf("unsupported type %T", arg)
