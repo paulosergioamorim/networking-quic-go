@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -184,7 +185,7 @@ func dbWithUser(t *testing.T) (path string, st *store.Store, id int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	id, err = st.CreateUser(context.Background(), "ana", "hash")
+	id, err = servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,11 +194,11 @@ func dbWithUser(t *testing.T) (path string, st *store.Store, id int64) {
 
 func wantAdmin(t *testing.T, st *store.Store, id int64, want bool) {
 	t.Helper()
-	token, err := st.CreateSession(context.Background(), id, time.Hour)
+	token, err := servertest.Accounts(st).CreateSession(context.Background(), id, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := st.SessionUser(context.Background(), token)
+	got, err := servertest.Accounts(st).SessionUser(context.Background(), token)
 	if err != nil || got.Admin != want {
 		t.Fatalf("admin role: got %v, err %v; want %v", got.Admin, err, want)
 	}
@@ -227,7 +228,7 @@ func TestAdminRejects(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			db, st, id := dbWithUser(t)
-			if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+			if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
 				t.Fatal(err)
 			}
 

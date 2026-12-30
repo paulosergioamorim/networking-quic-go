@@ -1,16 +1,11 @@
 package store
 
 import (
-	"errors"
-
 	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
 	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 )
 
-var (
-	ErrNotFound      = apperr.ErrNotFound
-	ErrUsernameTaken = errors.New("username taken")
-)
+var ErrNotFound = apperr.ErrNotFound
 
 type Store struct {
 	db *database.DB

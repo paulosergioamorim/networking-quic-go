@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestPlaylistsListsOnlyTheOwners(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestPlaylistsListsOnlyTheOwners(t *testing.T) {
 func TestRenamePlaylistOnlyByItsOwner(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestRenamePlaylistOnlyByItsOwner(t *testing.T) {
 func TestAddToPlaylistAppends(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ func TestAddToPlaylistAppends(t *testing.T) {
 func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +181,7 @@ func TestDeletePlaylistRemovesItsSongs(t *testing.T) {
 func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +228,7 @@ func TestRemoveFromPlaylistClosesTheGap(t *testing.T) {
 func TestMoveInPlaylist(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

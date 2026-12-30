@@ -146,7 +146,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,6 +28,7 @@ import (
 
 	"github.com/quic-go/quic-go/http3"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -153,6 +154,11 @@ func NewStore(t testing.TB) *store.Store {
 	}
 	t.Cleanup(func() { st.Close() })
 	return st
+}
+
+// Accounts is the accounts service over the database of st.
+func Accounts(st *store.Store) *accounts.Service {
+	return accounts.NewService(st.DB(), auth.DefaultParams)
 }
 
 func Register(h http.Handler, username, password string) *httptest.ResponseRecorder {

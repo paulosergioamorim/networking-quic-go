@@ -15,7 +15,7 @@ import (
 func serviceWithUser(t *testing.T) (*connections.Service, int64) {
 	t.Helper()
 	st := servertest.NewStore(t)
-	id, err := st.CreateUser(context.Background(), "ana", "hash")
+	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

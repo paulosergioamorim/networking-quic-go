@@ -7,8 +7,24 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
+
+// storeWithUser returns a fresh store holding one user, and that user's id.
+func storeWithUser(t *testing.T) (*store.Store, int64) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	id, err := servertest.Accounts(st).CreateUser(context.Background(), "ana", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, id
+}
 
 func TestReopenKeepsSongs(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "test.db")

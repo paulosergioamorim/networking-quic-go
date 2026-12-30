@@ -6,15 +6,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the admin pages, hidden from everyone else.
-func Routes(mux *http.ServeMux, st *store.Store, history *connections.Service) {
+func Routes(mux *http.ServeMux, st *store.Store, users *accounts.Service, history *connections.Service) {
 	admin := http.NewServeMux()
-	admin.Handle("GET /admin/stats", adminStats(st, history))
+	admin.Handle("GET /admin/stats", adminStats(users, history))
 	admin.Handle("PATCH /admin/songs/{id}", updateSong(st))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
@@ -24,14 +25,14 @@ func Routes(mux *http.ServeMux, st *store.Store, history *connections.Service) {
 	mux.Handle("/admin", h)
 }
 
-func adminStats(st *store.Store, history *connections.Service) web.HandlerFunc {
+func adminStats(users *accounts.Service, history *connections.Service) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		names := map[int64]string{0: ""} // no user yet
 		username := func(id int64) (string, error) {
 			if name, ok := names[id]; ok {
 				return name, nil
 			}
-			name, err := st.Username(r.Context(), id)
+			name, err := users.Username(r.Context(), id)
 			names[id] = name
 			return name, err
 		}

@@ -20,7 +20,7 @@ func TestPlaylistTracksArePagedBy50(t *testing.T) {
 	h := servertest.WithSession(t, server.New(st))
 	ids := servertest.AddNumberedSongs(t, st, 51)
 	ctx := context.Background()
-	tester, _, err := st.PasswordHash(ctx, "tester")
+	tester, _, err := servertest.Accounts(st).PasswordHash(ctx, "tester")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestCreatePlaylistWithoutName(t *testing.T) {
 		}
 	}
 
-	id, _, err := st.PasswordHash(context.Background(), "ana")
+	id, _, err := servertest.Accounts(st).PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestRenamePlaylist(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestDeletePlaylist(t *testing.T) {
 	ana := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()
 	bia := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()
 	ctx := context.Background()
-	anaID, _, err := st.PasswordHash(ctx, "ana")
+	anaID, _, err := servertest.Accounts(st).PasswordHash(ctx, "ana")
 	if err != nil {
 		t.Fatal(err)
 	}

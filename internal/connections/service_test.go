@@ -24,7 +24,7 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 	t.Cleanup(func() { transport.Close() })
 	servertest.Get(t, &http.Client{Transport: transport, Timeout: 5 * time.Second}, base+"/login")
 	servertest.H3User(t, base, pool, "ana")
-	userID, _, err := st.PasswordHash(context.Background(), "ana")
+	userID, _, err := servertest.Accounts(st).PasswordHash(context.Background(), "ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestSamplingDiscardsOldSamples(t *testing.T) {
 	st := servertest.NewStore(t)
 	svc := connections.NewService(st.DB())
 	ctx := context.Background()
-	userID, err := st.CreateUser(ctx, "ana", "hash")
+	userID, err := servertest.Accounts(st).CreateUser(ctx, "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

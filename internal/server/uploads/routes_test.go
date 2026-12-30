@@ -296,7 +296,7 @@ func TestUploadRecordsWhoSentTheSong(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	ctx := context.Background()
-	tester, _, err := st.PasswordHash(ctx, "tester")
+	tester, _, err := servertest.Accounts(st).PasswordHash(ctx, "tester")
 	if err != nil {
 		t.Fatal(err)
 	}

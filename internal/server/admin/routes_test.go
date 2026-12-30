@@ -23,7 +23,7 @@ func TestAdminUpdatesSong(t *testing.T) {
 	admin := servertest.Register(h, "ana", "correct horse battery").Result().Cookies()[0]
 	user := servertest.Register(h, "bia", "correct horse battery").Result().Cookies()[0]
 	ctx := context.Background()
-	if err := st.SetAdmin(ctx, "ana", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(ctx, "ana", true); err != nil {
 		t.Fatal(err)
 	}
 	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
@@ -94,7 +94,7 @@ func TestAdminStatsListsActiveConnections(t *testing.T) {
 	base := "https://" + udpAddr
 	ana, _ := servertest.H3User(t, base, pool, "ana")
 	bruno, _ := servertest.H3User(t, base, pool, "bruno")
-	if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -127,7 +127,7 @@ func TestAdminStatsForgetsClosedConnections(t *testing.T) {
 	base := "https://" + udpAddr
 	ana, _ := servertest.H3User(t, base, pool, "ana")
 	_, brunoTransport := servertest.H3User(t, base, pool, "bruno")
-	if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -166,7 +166,7 @@ func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 			t.Errorf("GET %s as a user links to /admin/stats", path)
 		}
 	}
-	if err := st.SetAdmin(context.Background(), "tester", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(context.Background(), "tester", true); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range pages {
@@ -180,7 +180,7 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	st := servertest.NewStore(t)
 	ctx := context.Background()
 	h := servertest.WithSession(t, server.New(st))
-	if err := st.SetAdmin(ctx, "tester", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(ctx, "tester", true); err != nil {
 		t.Fatal(err)
 	}
 	body := func() string {

@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
+	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
@@ -78,7 +80,7 @@ func runAdmin(args []string) error {
 		return err
 	}
 	defer st.Close()
-	return st.SetAdmin(context.Background(), fs.Arg(1), action == "grant")
+	return accounts.NewService(st.DB(), auth.DefaultParams).SetAdmin(context.Background(), fs.Arg(1), action == "grant")
 }
 
 func runServe(args []string) error {

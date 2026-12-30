@@ -19,6 +19,7 @@ import (
 	"github.com/mxschmitt/playwright-go"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -234,7 +235,7 @@ func signedIn(t *testing.T) (st *store.Store, page playwright.Page, userID, play
 	must(t, form.Locator("button").Click())
 	must(t, page.WaitForURL(srv.URL+"/"))
 
-	userID, _, err = st.PasswordHash(ctx, "ana")
+	userID, _, err = servertest.Accounts(st).PasswordHash(ctx, "ana")
 	must(t, err)
 	playlist, err = st.CreatePlaylist(ctx, userID, "rock")
 	must(t, err)
@@ -288,7 +289,7 @@ func TestRenamePlaylist(t *testing.T) {
 func TestAdminEditsCatalog(t *testing.T) {
 	st, page, _, _ := signedIn(t)
 	ctx := context.Background()
-	must(t, st.SetAdmin(ctx, "ana", true))
+	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
 	id, _, err := st.AddSong(ctx, store.Song{Title: "faixa01", Artist: "desconhecido", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
 	must(t, goTo(page, "/"))

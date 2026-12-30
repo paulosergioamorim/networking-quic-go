@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
@@ -194,7 +195,7 @@ func TestAddSongShortData(t *testing.T) {
 func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +248,7 @@ func TestDeleteSongRemovesItFromPlaylists(t *testing.T) {
 func TestDeleteSongOnlyByItsUploader(t *testing.T) {
 	st, ana := storeWithUser(t)
 	ctx := context.Background()
-	bia, err := st.CreateUser(ctx, "bia", "hash")
+	bia, err := servertest.Accounts(st).CreateUser(ctx, "bia", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}

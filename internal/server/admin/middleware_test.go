@@ -31,7 +31,7 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 		}
 	}
 
-	if err := st.SetAdmin(context.Background(), "ana", true); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", true); err != nil {
 		t.Fatal(err)
 	}
 	// The same session: the role is read on each request.
@@ -42,7 +42,7 @@ func TestAdminRoutesHiddenFromOthers(t *testing.T) {
 		t.Errorf("GET /admin/no-such-page as an admin: got %d, want 404", rec.Code)
 	}
 
-	if err := st.SetAdmin(context.Background(), "ana", false); err != nil {
+	if err := servertest.Accounts(st).SetAdmin(context.Background(), "ana", false); err != nil {
 		t.Fatal(err)
 	}
 	if rec := get("/admin/stats"); rec.Code != http.StatusNotFound {

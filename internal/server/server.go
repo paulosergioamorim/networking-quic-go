@@ -4,13 +4,13 @@ import (
 	"embed"
 	"net/http"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/catalog"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/playlists"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/session"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
@@ -61,20 +61,22 @@ func New(st *store.Store, opts ...Option) http.Handler {
 		opt(&cfg)
 	}
 
+	users := accounts.NewService(st.DB(), cfg.hashParams)
+
 	public := http.NewServeMux()
 	protected := http.NewServeMux()
 
 	public.Handle("GET /static/", http.FileServerFS(staticFS))
-	public.Handle("/", session.RequireSession(st, protected))
+	public.Handle("/", accounts.RequireSession(users, protected))
 
-	session.Routes(public, st, cfg.hashParams)
+	accounts.PublicRoutes(public, users)
 	catalog.Routes(protected, st)
 	player.Routes(protected, st)
 	uploads.Routes(protected, st, cfg.maxUpload, cfg.quota)
 	playlists.Routes(protected, st)
 	connections.Routes(protected)
-	session.SessionRoutes(protected, st)
-	admin.Routes(protected, st, connections.NewService(st.DB()))
+	accounts.Routes(protected, users)
+	admin.Routes(protected, st, users, connections.NewService(st.DB()))
 	// Matches whatever no other pattern does, in place of ServeMux's plain-text 404.
 	protected.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 	return public

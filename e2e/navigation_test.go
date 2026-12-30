@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
+	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 
 	"github.com/mxschmitt/playwright-go"
@@ -156,7 +157,7 @@ func TestTracksFitANarrowScreen(t *testing.T) {
 func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
 	st, page, userID, _ := signedIn(t)
 	ctx := context.Background()
-	must(t, st.SetAdmin(ctx, "ana", true))
+	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
 	must(t, connections.NewService(st.DB()).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
 	must(t, page.SetViewportSize(375, 667))
 	must(t, goTo(page, "/admin/stats"))
@@ -196,7 +197,7 @@ func TestPlayBarControlsFitANarrowScreen(t *testing.T) {
 func TestStatisticsRefreshByThemselves(t *testing.T) {
 	st, page, userID, _ := signedIn(t)
 	ctx := context.Background()
-	must(t, st.SetAdmin(ctx, "ana", true))
+	must(t, servertest.Accounts(st).SetAdmin(ctx, "ana", true))
 
 	// This server is on TCP, so /stats shows no figures to watch change.
 	must(t, goTo(page, "/stats"))

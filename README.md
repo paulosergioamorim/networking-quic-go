@@ -45,7 +45,8 @@ de conexão (RTT, perdas).
 |---|---|
 | `cmd/server` | Linha de comando: `server` (serve), `server import <dir>` e `server admin` |
 | `internal/server` | Montagem das rotas, estáticos e `Serve` (HTTP/3 + TCP com `Alt-Svc`) |
-| `internal/server/{admin,catalog,player,playlists,session,uploads}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
+| `internal/server/{admin,catalog,player,playlists,uploads}` | Uma pasta por unidade: `routes.go`, `components.go` e, se preciso, `middleware.go` |
+| `internal/accounts` | Cadastro, login, sessões e papel de admin; mesmos arquivos de `connections` |
 | `internal/connections` | Conexões QUIC ativas, `/stats` e histórico de amostras (`domain.go`, `http.go`, `service.go`, `persistence.go`) |
 | `internal/web` | Templates comuns, renderização, sidebar, usuário da requisição e resposta aos erros dos handlers |
 | `internal/apperr` | Erros comuns às funcionalidades (`ErrNotFound`) |
