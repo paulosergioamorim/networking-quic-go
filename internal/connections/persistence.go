@@ -1,29 +1,23 @@
-package store
+package connections
 
 import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 )
 
-// ConnSample is what a QUIC connection measured up to Time. The counters are
-// totals since the connection began.
-type ConnSample struct {
-	ConnID                                    string
-	UserID                                    int64
-	Time                                      time.Time
-	MinRTT, LatestRTT, SmoothedRTT, RTTVar    time.Duration
-	BytesSent, BytesReceived, BytesLost       uint64
-	PacketsSent, PacketsReceived, PacketsLost uint64
-}
+// repository holds the samples, in the table conn_samples.
+type repository struct{ db *database.DB }
 
 const sampleColumns = `conn_id, user_id, ts, min_rtt_us, latest_rtt_us, srtt_us, rttvar_us,
 	bytes_sent, bytes_received, bytes_lost, packets_sent, packets_received, packets_lost`
 
-// AddConnSample records sample, to the second and the microsecond. It replaces
+// AddSample records sample, to the second and the microsecond. It replaces
 // an earlier one of the same connection and second.
-func (s *Store) AddConnSample(ctx context.Context, sample ConnSample) error {
-	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO conn_samples (`+sampleColumns+`)
+func (r repository) AddSample(ctx context.Context, sample Sample) error {
+	_, err := r.db.ExecContext(ctx, `INSERT OR REPLACE INTO conn_samples (`+sampleColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sample.ConnID, sample.UserID, sample.Time.Unix(),
 		sample.MinRTT.Microseconds(), sample.LatestRTT.Microseconds(),
@@ -36,17 +30,17 @@ func (s *Store) AddConnSample(ctx context.Context, sample ConnSample) error {
 	return nil
 }
 
-// ConnSamples returns up to limit samples, the newest first.
-func (s *Store) ConnSamples(ctx context.Context, limit int) ([]ConnSample, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+sampleColumns+` FROM conn_samples
+// Samples returns up to limit samples, the newest first.
+func (r repository) Samples(ctx context.Context, limit int) ([]Sample, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+sampleColumns+` FROM conn_samples
 		ORDER BY ts DESC, conn_id LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list samples: %w", err)
 	}
 	defer rows.Close()
-	var samples []ConnSample
+	var samples []Sample
 	for rows.Next() {
-		var c ConnSample
+		var c Sample
 		var ts, minRTT, latestRTT, smoothedRTT, rttVar int64
 		if err := rows.Scan(&c.ConnID, &c.UserID, &ts, &minRTT, &latestRTT, &smoothedRTT, &rttVar,
 			&c.BytesSent, &c.BytesReceived, &c.BytesLost,
@@ -66,9 +60,9 @@ func (s *Store) ConnSamples(ctx context.Context, limit int) ([]ConnSample, error
 	return samples, nil
 }
 
-// DeleteConnSamplesBefore discards the samples taken before t.
-func (s *Store) DeleteConnSamplesBefore(ctx context.Context, t time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM conn_samples WHERE ts < ?`, t.Unix()); err != nil {
+// DeleteSamplesBefore discards the samples taken before t.
+func (r repository) DeleteSamplesBefore(ctx context.Context, t time.Time) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM conn_samples WHERE ts < ?`, t.Unix()); err != nil {
 		return fmt.Errorf("delete samples before %s: %w", t.Format(time.RFC3339), err)
 	}
 	return nil

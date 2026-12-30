@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -194,7 +195,7 @@ func TestAdminStatsShowsSampleHistory(t *testing.T) {
 	// Local time, which is what the page shows.
 	at := time.Date(2026, 3, 9, 14, 5, 6, 0, time.Local)
 	for i, sent := range []uint64{111, 222} {
-		err := st.AddConnSample(ctx, store.ConnSample{
+		err := connections.NewService(st.DB()).AddSample(ctx, connections.Sample{
 			ConnID: "ABCDEFGHIJKLMNOP", UserID: 1, Time: at.Add(time.Duration(i) * time.Second),
 			SmoothedRTT: 1500 * time.Microsecond, BytesSent: sent, BytesReceived: 333, PacketsLost: 4,
 		})

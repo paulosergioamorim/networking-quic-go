@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
@@ -74,7 +74,7 @@ func RequireSession(st *store.Store, h http.Handler) http.Handler {
 		if err != nil {
 			return err
 		}
-		if t := tracking.RequestConn(r); t != nil {
+		if t := connections.RequestConn(r); t != nil {
 			t.UserID.Store(user.ID)
 		}
 		h.ServeHTTP(w, r.WithContext(web.WithUser(r.Context(), web.User{ID: user.ID, Admin: user.Admin})))

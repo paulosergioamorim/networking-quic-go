@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/importer"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -129,5 +130,5 @@ func runServe(args []string) error {
 
 	slog.Info("listening", "addr", *addr, "db", *dbPath)
 	return server.Serve(ctx, tcp, udp, tlsConf, server.New(st, server.WithMaxUpload(*maxUpload), server.WithQuota(*quota)),
-		server.WithSampling(st, *metricsInterval, *metricsRetention))
+		server.WithSampling(connections.NewService(st.DB()), *metricsInterval, *metricsRetention))
 }

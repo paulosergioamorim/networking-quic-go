@@ -13,12 +13,11 @@ import (
 	"github.com/quic-go/quic-go/http3"
 	"github.com/quic-go/quic-go/qlog"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 )
 
 type serveConfig struct {
-	samples   *store.Store
+	history   *connections.Service
 	interval  time.Duration
 	retention time.Duration
 
@@ -29,11 +28,11 @@ type serveConfig struct {
 // ServeOption changes a default of Serve.
 type ServeOption func(*serveConfig)
 
-// WithSampling records in st, every interval, what each QUIC connection with a
+// WithSampling records in history, every interval, what each QUIC connection with a
 // logged in user measures, and discards samples older than retention. An interval
 // of zero or less leaves sampling off; a retention of zero or less keeps all.
-func WithSampling(st *store.Store, interval, retention time.Duration) ServeOption {
-	return func(c *serveConfig) { c.samples, c.interval, c.retention = st, interval, retention }
+func WithSampling(history *connections.Service, interval, retention time.Duration) ServeOption {
+	return func(c *serveConfig) { c.history, c.interval, c.retention = history, interval, retention }
 }
 
 // WithTCPTimeouts sets how long a TCP client may take to send the headers of a
@@ -50,7 +49,7 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	conns := &tracking.Registry{}
+	conns := &connections.Registry{}
 	h = conns.Provide(logAccess(h))
 	h3 := &http3.Server{
 		Handler:     h,
@@ -68,12 +67,12 @@ func Serve(ctx context.Context, tcp net.Listener, udp net.PacketConn, tlsConf *t
 	}
 
 	if cfg.interval > 0 {
-		// The caller closes the store after Serve returns, so wait for the sampler.
+		// The caller closes the database after Serve returns, so wait for the sampler.
 		sampling, stop := context.WithCancel(ctx)
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			conns.Sample(sampling, cfg.samples, cfg.interval, cfg.retention)
+			cfg.history.Record(sampling, conns, cfg.interval, cfg.retention)
 		}()
 		defer func() {
 			stop()

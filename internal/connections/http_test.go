@@ -1,4 +1,4 @@
-package stats_test
+package connections_test
 
 import (
 	"crypto/tls"

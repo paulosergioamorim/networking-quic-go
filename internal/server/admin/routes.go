@@ -6,15 +6,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/tracking"
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers the admin pages, hidden from everyone else.
-func Routes(mux *http.ServeMux, st *store.Store) {
+func Routes(mux *http.ServeMux, st *store.Store, history *connections.Service) {
 	admin := http.NewServeMux()
-	admin.Handle("GET /admin/stats", adminStats(st))
+	admin.Handle("GET /admin/stats", adminStats(st, history))
 	admin.Handle("PATCH /admin/songs/{id}", updateSong(st))
 	admin.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { web.NotFound(w) })
 
@@ -24,7 +24,7 @@ func Routes(mux *http.ServeMux, st *store.Store) {
 	mux.Handle("/admin", h)
 }
 
-func adminStats(st *store.Store) web.HandlerFunc {
+func adminStats(st *store.Store, history *connections.Service) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		names := map[int64]string{0: ""} // no user yet
 		username := func(id int64) (string, error) {
@@ -36,7 +36,7 @@ func adminStats(st *store.Store) web.HandlerFunc {
 			return name, err
 		}
 		var rows []connRow
-		for _, t := range tracking.ActiveConns(r) {
+		for _, t := range connections.ActiveConns(r) {
 			row := connRow{Addr: t.Conn.RemoteAddr().String(), Stats: t.Conn.ConnectionStats()}
 			var err error
 			if row.User, err = username(t.UserID.Load()); err != nil {
@@ -47,19 +47,19 @@ func adminStats(st *store.Store) web.HandlerFunc {
 		slices.SortFunc(rows, func(a, b connRow) int {
 			return cmp.Or(cmp.Compare(a.User, b.User), cmp.Compare(a.Addr, b.Addr))
 		})
-		samples, err := st.ConnSamples(r.Context(), historySize)
+		samples, err := history.Samples(r.Context(), historySize)
 		if err != nil {
 			return err
 		}
-		var history []sampleRow
+		var sampled []sampleRow
 		for _, s := range samples {
 			name, err := username(s.UserID)
 			if err != nil {
 				return err
 			}
-			history = append(history, sampleRow{User: name, Conn: s.ConnID[:min(8, len(s.ConnID))], ConnSample: s})
+			sampled = append(sampled, sampleRow{User: name, Conn: s.ConnID[:min(8, len(s.ConnID))], Sample: s})
 		}
-		views.Render(w, "admin_stats.html", adminStatsPage{Nav: web.SidebarFor(r, "admin_stats"), Conns: rows, History: history})
+		views.Render(w, "admin_stats.html", adminStatsPage{Nav: web.SidebarFor(r, "admin_stats"), Conns: rows, History: sampled})
 		return nil
 	}
 }

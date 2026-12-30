@@ -24,6 +24,11 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
+// DB lends the database to the features that have left this package.
+func (s *Store) DB() *database.DB {
+	return s.db
+}
+
 func (s *Store) Close() error {
 	return s.db.Close()
 }

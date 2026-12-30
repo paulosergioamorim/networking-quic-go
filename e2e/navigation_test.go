@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 
 	"github.com/mxschmitt/playwright-go"
@@ -156,7 +157,7 @@ func TestAdminTablesKeepTheirLabelsOnANarrowScreen(t *testing.T) {
 	st, page, userID, _ := signedIn(t)
 	ctx := context.Background()
 	must(t, st.SetAdmin(ctx, "ana", true))
-	must(t, st.AddConnSample(ctx, store.ConnSample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
+	must(t, connections.NewService(st.DB()).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "0123456789abcdef", BytesSent: 123456789}))
 	must(t, page.SetViewportSize(375, 667))
 	must(t, goTo(page, "/admin/stats"))
 
@@ -204,6 +205,6 @@ func TestStatisticsRefreshByThemselves(t *testing.T) {
 
 	must(t, goTo(page, "/admin/stats"))
 	must(t, page.GetByText("Nenhuma amostra gravada").WaitFor())
-	must(t, st.AddConnSample(ctx, store.ConnSample{Time: time.Now(), UserID: userID, ConnID: "ABCDEFGH"}))
+	must(t, connections.NewService(st.DB()).AddSample(ctx, connections.Sample{Time: time.Now(), UserID: userID, ConnID: "ABCDEFGH"}))
 	must(t, page.GetByRole("table", playwright.PageGetByRoleOptions{Name: "Histórico de amostras"}).GetByText("ABCDEFGH").WaitFor())
 }

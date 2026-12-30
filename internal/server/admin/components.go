@@ -3,7 +3,7 @@ package admin
 import (
 	"github.com/quic-go/quic-go"
 
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
@@ -20,7 +20,7 @@ const historySize = 50
 // the connection's id, enough to tell the rows of one from another's.
 type sampleRow struct {
 	User, Conn string
-	store.ConnSample
+	connections.Sample
 }
 
 // adminStatsPage is what admin_stats.html shows.

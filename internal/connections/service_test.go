@@ -1,4 +1,4 @@
-package tracking_test
+package connections_test
 
 import (
 	"context"
@@ -9,14 +9,15 @@ import (
 
 	"github.com/quic-go/quic-go/http3"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 )
 
 func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 	st := servertest.NewStore(t)
-	_, udpAddr, pool := servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
+	svc := connections.NewService(st.DB())
+	_, udpAddr, pool := servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
 	base := "https://" + udpAddr
 	// A connection nobody logs in on, which has no one to attribute samples to.
 	transport := &http3.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}
@@ -30,7 +31,7 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		samples, err := st.ConnSamples(context.Background(), 100)
+		samples, err := svc.Samples(context.Background(), 100)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -53,23 +54,24 @@ func TestSamplingRecordsLoggedInConnections(t *testing.T) {
 
 func TestSamplingDiscardsOldSamples(t *testing.T) {
 	st := servertest.NewStore(t)
+	svc := connections.NewService(st.DB())
 	ctx := context.Background()
 	userID, err := st.CreateUser(ctx, "ana", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for id, age := range map[string]time.Duration{"expired": 2 * time.Hour, "kept": 30 * time.Minute} {
-		sample := store.ConnSample{ConnID: id, UserID: userID, Time: time.Now().Add(-age)}
-		if err := st.AddConnSample(ctx, sample); err != nil {
+		sample := connections.Sample{ConnID: id, UserID: userID, Time: time.Now().Add(-age)}
+		if err := svc.AddSample(ctx, sample); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(st, 10*time.Millisecond, time.Hour))
+	servertest.ServeTLS(t, server.New(st), &tls.Config{}, server.WithSampling(svc, 10*time.Millisecond, time.Hour))
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		samples, err := st.ConnSamples(ctx, 100)
+		samples, err := svc.Samples(ctx, 100)
 		if err != nil {
 			t.Fatal(err)
 		}
