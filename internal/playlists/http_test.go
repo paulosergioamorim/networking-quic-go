@@ -25,12 +25,12 @@ func TestPlaylistTracksArePagedBy50(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, tester, "all")
+	playlist, err := servertest.Playlists(st).Create(ctx, tester, "all")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 1; i <= 51; i++ {
-		if err := st.AddToPlaylist(ctx, tester, playlist, ids[i]); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, tester, playlist, ids[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +101,7 @@ func TestCreatePlaylistWithoutName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := st.Playlists(context.Background(), id); err != nil || len(got) != 0 {
+	if got, err := servertest.Playlists(st).List(context.Background(), id); err != nil || len(got) != 0 {
 		t.Errorf("Playlists after rejected names: got %+v, err %v; want none", got, err)
 	}
 }
@@ -116,7 +116,7 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestPlaylistPageOnlyForItsOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -168,7 +168,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestAddSongToPlaylistFromCatalog(t *testing.T) {
 		}
 	}
 
-	songs, _, err := st.PlaylistPage(ctx, anaID, playlist, -1, 10)
+	songs, _, err := servertest.Playlists(st).Page(ctx, anaID, playlist, -1, 10)
 	if err != nil || len(songs) != 1 || songs[0].ID != song {
 		t.Errorf("PlaylistPage: got %+v, err %v; want the one added song", songs, err)
 	}
@@ -236,7 +236,7 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestRemoveTrackFromPlaylistPage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -294,7 +294,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock de estrada")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock de estrada")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddToPlaylist(ctx, anaID, playlist, song); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -352,7 +352,7 @@ func TestMoveTrackOfPlaylist(t *testing.T) {
 // titles concatenates the song titles of a playlist in playing order.
 func titles(t *testing.T, st *store.Store, userID, playlistID int64) string {
 	t.Helper()
-	songs, _, err := st.PlaylistPage(context.Background(), userID, playlistID, -1, 10)
+	songs, _, err := servertest.Playlists(st).Page(context.Background(), userID, playlistID, -1, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +373,7 @@ func TestRenamePlaylist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestRenamePlaylist(t *testing.T) {
 		if rec.Code != step.wantCode || !strings.Contains(rec.Body.String(), step.wantBody) {
 			t.Errorf("%s: got %d %q, want %d containing %q", step.name, rec.Code, rec.Body.String(), step.wantCode, step.wantBody)
 		}
-		got, err := st.Playlist(ctx, anaID, playlist)
+		got, err := servertest.Playlists(st).Get(ctx, anaID, playlist)
 		if err != nil || got.Name != step.wantName {
 			t.Errorf("%s: stored %+v, err %v; want name %q", step.name, got, err, step.wantName)
 		}
@@ -428,11 +428,11 @@ func TestDeletePlaylist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doomed, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	doomed, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreatePlaylist(ctx, anaID, "Samba"); err != nil {
+	if _, err := servertest.Playlists(st).Create(ctx, anaID, "Samba"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -455,7 +455,7 @@ func TestDeletePlaylist(t *testing.T) {
 			t.Errorf("%s: got %d, want 404", name, rec.Code)
 		}
 	}
-	if _, err := st.Playlist(ctx, anaID, doomed); err != nil {
+	if _, err := servertest.Playlists(st).Get(ctx, anaID, doomed); err != nil {
 		t.Fatalf("playlist after rejected deletes: %v", err)
 	}
 

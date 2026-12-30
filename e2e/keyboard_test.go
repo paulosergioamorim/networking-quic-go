@@ -20,7 +20,7 @@ func TestPlaySongWithKeyboard(t *testing.T) {
 	ctx := context.Background()
 	// With no playlists a row has nothing else to focus, so the play button has to
 	// be in the tab order before the row is.
-	must(t, st.DeletePlaylist(ctx, userID, playlist))
+	must(t, servertest.Playlists(st).Delete(ctx, userID, playlist))
 	audio := silentWAV(30)
 	_, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "first", Mime: "audio/wav"}, bytes.NewReader(audio), int64(len(audio)))
 	must(t, err)
@@ -50,7 +50,7 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 	for _, title := range []string{"a", "b", "c"} {
 		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	button := func(name string) playwright.Locator {
@@ -65,7 +65,7 @@ func TestReorderPlaylistWithKeyboard(t *testing.T) {
 				[...document.querySelectorAll(".track-title")].map(e => e.textContent).join("") === want`,
 			want)
 		must(t, err)
-		songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
+		songs, _, err := servertest.Playlists(st).Page(ctx, userID, playlist, -1, 10)
 		must(t, err)
 		var got string
 		for _, song := range songs {
@@ -91,7 +91,7 @@ func TestFocusFollowsTheMovedTrack(t *testing.T) {
 	for _, title := range []string{"a", "b", "c"} {
 		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	must(t, page.Locator(`button[aria-label="Subir c"]`).Focus())
@@ -120,7 +120,7 @@ func TestFocusStaysInTheListAfterRemoving(t *testing.T) {
 	for _, title := range []string{"a", "b", "c"} {
 		song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
 	must(t, page.Locator(`button[aria-label="Remover b"]`).Focus())

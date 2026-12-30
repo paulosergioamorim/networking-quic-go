@@ -13,6 +13,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
 	"github.com/paulosergioamorim/networking-quic-go/internal/database"
+	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -232,7 +233,7 @@ func TestReopenKeepsSongs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, _, err := songs.NewService(db, store.ForgetSong).Add(ctx, songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
+	id, _, err := songs.NewService(db, playlists.ForgetSong).Add(ctx, songs.Song{Title: "t", Artist: "a", Mime: "audio/mpeg"},
 		strings.NewReader(want), int64(len(want)))
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +249,7 @@ func TestReopenKeepsSongs(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 
 	var got []byte
-	err = songs.NewService(db, store.ForgetSong).WithAudio(ctx, id, func(_ string, _ []byte, audio io.ReadSeeker) error {
+	err = songs.NewService(db, playlists.ForgetSong).WithAudio(ctx, id, func(_ string, _ []byte, audio io.ReadSeeker) error {
 		got, err = io.ReadAll(audio)
 		return err
 	})

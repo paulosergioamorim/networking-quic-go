@@ -8,9 +8,9 @@ import (
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
 	"github.com/paulosergioamorim/networking-quic-go/internal/connections"
+	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/admin"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/player"
-	"github.com/paulosergioamorim/networking-quic-go/internal/server/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/uploads"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -63,7 +63,8 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	}
 
 	users := accounts.NewService(st.DB(), cfg.hashParams)
-	catalog := songs.NewService(st.DB(), store.ForgetSong)
+	catalog := songs.NewService(st.DB(), playlists.ForgetSong)
+	mixes := playlists.NewService(st.DB())
 
 	public := http.NewServeMux()
 	protected := http.NewServeMux()
@@ -72,10 +73,10 @@ func New(st *store.Store, opts ...Option) http.Handler {
 	public.Handle("/", accounts.RequireSession(users, protected))
 
 	accounts.PublicRoutes(public, users)
-	songs.Routes(protected, catalog, playlistChoices(st))
-	player.Routes(protected, st, catalog)
+	songs.Routes(protected, catalog, playlistChoices(mixes))
+	player.Routes(protected, catalog, mixes)
 	uploads.Routes(protected, catalog, cfg.maxUpload, cfg.quota)
-	playlists.Routes(protected, st)
+	playlists.Routes(protected, mixes)
 	connections.Routes(protected)
 	accounts.Routes(protected, users)
 	admin.Routes(protected, users, catalog, connections.NewService(st.DB()))
@@ -85,11 +86,11 @@ func New(st *store.Store, opts ...Option) http.Handler {
 }
 
 // playlistChoices lends the catalog the playlists it cannot import.
-func playlistChoices(st *store.Store) songs.PlaylistsFunc {
+func playlistChoices(mixes *playlists.Service) songs.PlaylistsFunc {
 	return func(ctx context.Context, userID int64) ([]songs.PlaylistChoice, error) {
-		playlists, err := st.Playlists(ctx, userID)
+		lists, err := mixes.List(ctx, userID)
 		var choices []songs.PlaylistChoice
-		for _, p := range playlists {
+		for _, p := range lists {
 			choices = append(choices, songs.PlaylistChoice{ID: p.ID, Name: p.Name})
 		}
 		return choices, err

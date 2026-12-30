@@ -150,7 +150,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	playlist, err := st.CreatePlaylist(ctx, anaID, "Rock")
+	playlist, err := servertest.Playlists(st).Create(ctx, anaID, "Rock")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestPlayPlaylistFromATrack(t *testing.T) {
 	}
 	// Playlist order differs from catalog order: c, a, b.
 	for _, i := range []int{2, 0, 1} {
-		if err := st.AddToPlaylist(ctx, anaID, playlist, added[i]); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, anaID, playlist, added[i]); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -6,27 +6,27 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
 // Routes registers what playing needs, whether the song was picked in
 // the catalog or in a playlist.
-func Routes(mux *http.ServeMux, st *store.Store, catalog *songs.Service) {
-	mux.Handle("GET /player", player(st, catalog))
+func Routes(mux *http.ServeMux, catalog *songs.Service, mixes *playlists.Service) {
+	mux.Handle("GET /player", player(catalog, mixes))
 	mux.Handle("GET /songs/{id}/audio", audio(catalog))
 }
 
 // player answers ?song={id} with that song of the catalog, and
 // ?playlist={id}&position={n} with the track at that position. Either asks for
 // the following one when it ends, unless it is the last.
-func player(st *store.Store, catalog *songs.Service) web.HandlerFunc {
+func player(catalog *songs.Service, mixes *playlists.Service) web.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		var data playerData
 		var err error
 		if r.URL.Query().Has("playlist") {
-			data, err = playlistTrack(r, st)
+			data, err = playlistTrack(r, mixes)
 		} else {
 			data, err = catalogSong(r, catalog)
 		}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server/servertest"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
@@ -32,7 +33,7 @@ func TestDragTrack(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddToPlaylist(ctx, userID, playlist, song); err != nil {
+		if err := servertest.Playlists(st).AddSong(ctx, userID, playlist, song); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +63,7 @@ func TestDragTrack(t *testing.T) {
 			got, _ := titles.AllTextContents()
 			t.Fatalf("%s: got %v, want %v", step, got, want)
 		}
-		songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
+		songs, _, err := servertest.Playlists(st).Page(ctx, userID, playlist, -1, 10)
 		must(t, err)
 		var stored []string
 		for _, song := range songs {
@@ -89,7 +90,7 @@ func TestDragTrack(t *testing.T) {
 	}
 
 	// The list on screen now has one track more than the server's.
-	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 2))
+	must(t, servertest.Playlists(st).RemoveTrack(ctx, userID, playlist, 2))
 	drag(2, 0)
 	wantTitles("rejected move reloads", "a", "b")
 }
@@ -117,7 +118,7 @@ func TestAddToPlaylistFromPopup(t *testing.T) {
 		t.Errorf("message on reopening: %q, err %v; want none", text, err)
 	}
 
-	songs, _, err := st.PlaylistPage(ctx, userID, playlist, -1, 10)
+	songs, _, err := servertest.Playlists(st).Page(ctx, userID, playlist, -1, 10)
 	must(t, err)
 	if len(songs) != 1 || songs[0].Title != "a" {
 		t.Errorf("stored songs: got %+v, want the one added", songs)
@@ -161,7 +162,7 @@ func TestHoverDoesNotShiftTheTracks(t *testing.T) {
 	st, page, userID, playlist := signedIn(t)
 	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "a", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
-	must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
 
 	for _, path := range []string{"/", fmt.Sprintf("/playlists/%d", playlist)} {
 		must(t, goTo(page, path))
@@ -199,14 +200,14 @@ func TestDeletePlaylist(t *testing.T) {
 	}
 
 	answer("Cancelar")
-	if _, err := st.Playlist(ctx, userID, playlist); err != nil {
+	if _, err := servertest.Playlists(st).Get(ctx, userID, playlist); err != nil {
 		t.Fatalf("playlist after dismissing the confirmation: %v", err)
 	}
 
 	answer("Apagar playlist")
 	must(t, page.WaitForURL("**/playlists"))
 	must(t, page.Locator(`h1:text-is("Playlists")`).WaitFor())
-	if _, err := st.Playlist(ctx, userID, playlist); !errors.Is(err, store.ErrNotFound) {
+	if _, err := servertest.Playlists(st).Get(ctx, userID, playlist); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("playlist after confirming: got err %v, want ErrNotFound", err)
 	}
 	mark, err := page.Evaluate(`document.querySelector("#player").dataset.mark`)
@@ -238,7 +239,7 @@ func signedIn(t *testing.T) (st *store.Store, page playwright.Page, userID, play
 
 	userID, _, err = servertest.Accounts(st).PasswordHash(ctx, "ana")
 	must(t, err)
-	playlist, err = st.CreatePlaylist(ctx, userID, "rock")
+	playlist, err = servertest.Playlists(st).Create(ctx, userID, "rock")
 	must(t, err)
 	return st, page, userID, playlist
 }
@@ -259,7 +260,7 @@ func TestRenamePlaylist(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: title never became %q: %v", step, want, err)
 		}
-		got, err := st.Playlist(context.Background(), userID, playlist)
+		got, err := servertest.Playlists(st).Get(context.Background(), userID, playlist)
 		must(t, err)
 		if got.Name != want {
 			t.Fatalf("%s: stored %q, want %q", step, got.Name, want)
@@ -344,7 +345,7 @@ func TestPlaylistPlaysInSequence(t *testing.T) {
 	for _, title := range []string{"a", "b", "c"} {
 		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
+		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, id))
 		ids = append(ids, id)
 	}
 	must(t, goTo(page, fmt.Sprintf("/playlists/%d", playlist)))
@@ -390,7 +391,7 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 	for _, title := range []string{"a", "b"} {
 		id, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: title, Mime: "audio/mpeg"}, strings.NewReader(title), 1)
 		must(t, err)
-		must(t, st.AddToPlaylist(ctx, userID, playlist, id))
+		must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, id))
 	}
 	must(t, goTo(page, "/"))
 	// Lost if the page reloads or the player is replaced.
@@ -465,7 +466,7 @@ func TestNavigationKeepsThePlayer(t *testing.T) {
 
 	// Back must show what is stored now, not a copy kept from the last visit:
 	// tracks are addressed by position.
-	must(t, st.RemoveFromPlaylist(ctx, userID, playlist, 0))
+	must(t, servertest.Playlists(st).RemoveTrack(ctx, userID, playlist, 0))
 	_, err = page.GoBack()
 	must(t, err)
 	at("back after a change", detail, "rock", "Playlists")

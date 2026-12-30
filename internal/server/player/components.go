@@ -5,8 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
+	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
-	"github.com/paulosergioamorim/networking-quic-go/internal/store"
 	"github.com/paulosergioamorim/networking-quic-go/internal/web"
 )
 
@@ -21,7 +22,7 @@ type playerData struct {
 func catalogSong(r *http.Request, catalog *songs.Service) (playerData, error) {
 	id, err := strconv.ParseInt(r.URL.Query().Get("song"), 10, 64)
 	if err != nil {
-		return playerData{}, store.ErrNotFound
+		return playerData{}, apperr.ErrNotFound
 	}
 	song, err := catalog.Get(r.Context(), id)
 	if err != nil {
@@ -44,19 +45,19 @@ func catalogSong(r *http.Request, catalog *songs.Service) (playerData, error) {
 
 // playlistTrack is the track the query names, in a playlist of the user. A
 // malformed query is not found.
-func playlistTrack(r *http.Request, st *store.Store) (playerData, error) {
+func playlistTrack(r *http.Request, mixes *playlists.Service) (playerData, error) {
 	id, idErr := strconv.ParseInt(r.URL.Query().Get("playlist"), 10, 64)
 	position, positionErr := strconv.Atoi(r.URL.Query().Get("position"))
 	if idErr != nil || positionErr != nil || position < 0 {
-		return playerData{}, store.ErrNotFound
+		return playerData{}, apperr.ErrNotFound
 	}
 	// The track and the one after it.
-	tracks, _, err := st.PlaylistPage(r.Context(), web.UserID(r), id, position-1, 2)
+	tracks, _, err := mixes.Page(r.Context(), web.UserID(r), id, position-1, 2)
 	if err != nil {
 		return playerData{}, err
 	}
 	if len(tracks) == 0 {
-		return playerData{}, store.ErrNotFound
+		return playerData{}, apperr.ErrNotFound
 	}
 	data := playerData{Song: tracks[0]}
 	if len(tracks) > 1 {

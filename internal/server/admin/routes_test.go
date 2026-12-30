@@ -150,7 +150,7 @@ func TestAdminStatsForgetsClosedConnections(t *testing.T) {
 func TestSidebarLinksAdminsToAdminStats(t *testing.T) {
 	st := servertest.NewStore(t)
 	h := servertest.WithSession(t, server.New(st))
-	playlist, err := st.CreatePlaylist(context.Background(), 1, "mix")
+	playlist, err := servertest.Playlists(st).Create(context.Background(), 1, "mix")
 	if err != nil {
 		t.Fatal(err)
 	}

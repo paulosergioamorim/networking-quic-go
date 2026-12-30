@@ -133,7 +133,7 @@ func TestTracksFitANarrowScreen(t *testing.T) {
 	ctx := context.Background()
 	song, _, err := servertest.Songs(st).Add(ctx, songs.Song{Title: "Heartlands Day 2a, a rather long title", Artist: "Red Dead Redemption 2 Soundtracks", Mime: "audio/mpeg"}, strings.NewReader("a"), 1)
 	must(t, err)
-	must(t, st.AddToPlaylist(ctx, userID, playlist, song))
+	must(t, servertest.Playlists(st).AddSong(ctx, userID, playlist, song))
 	must(t, page.SetViewportSize(375, 667))
 
 	for _, path := range []string{"/", fmt.Sprintf("/playlists/%d", playlist)} {

@@ -1,4 +1,4 @@
-package store
+package playlists
 
 import (
 	"context"
@@ -8,18 +8,18 @@ import (
 
 	"github.com/ncruces/go-sqlite3"
 
+	"github.com/paulosergioamorim/networking-quic-go/internal/apperr"
 	"github.com/paulosergioamorim/networking-quic-go/internal/database"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 )
 
-type Playlist struct {
-	ID   int64
-	Name string
-}
+// repository holds the playlists, in the tables playlists and playlist_songs. It
+// reads songs too, to describe the tracks.
+type repository struct{ db *database.DB }
 
-// CreatePlaylist adds an empty playlist owned by userID and returns its id.
-func (s *Store) CreatePlaylist(ctx context.Context, userID int64, name string) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO playlists (user_id, name) VALUES (?, ?)`, userID, name)
+// create adds an empty playlist owned by userID and returns its id.
+func (r repository) create(ctx context.Context, userID int64, name string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `INSERT INTO playlists (user_id, name) VALUES (?, ?)`, userID, name)
 	if err != nil {
 		return 0, fmt.Errorf("create playlist %q: %w", name, err)
 	}
@@ -30,13 +30,13 @@ func (s *Store) CreatePlaylist(ctx context.Context, userID int64, name string) (
 	return id, nil
 }
 
-// Playlist returns playlist id of userID, or ErrNotFound.
-func (s *Store) Playlist(ctx context.Context, userID, id int64) (Playlist, error) {
+// Get returns playlist id of userID, or apperr.ErrNotFound.
+func (r repository) Get(ctx context.Context, userID, id int64) (Playlist, error) {
 	p := Playlist{ID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT name FROM playlists WHERE id = ? AND user_id = ?`, id, userID).
+	err := r.db.QueryRowContext(ctx, `SELECT name FROM playlists WHERE id = ? AND user_id = ?`, id, userID).
 		Scan(&p.Name)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Playlist{}, fmt.Errorf("playlist %d: %w", id, ErrNotFound)
+		return Playlist{}, fmt.Errorf("playlist %d: %w", id, apperr.ErrNotFound)
 	}
 	if err != nil {
 		return Playlist{}, fmt.Errorf("playlist %d: %w", id, err)
@@ -44,9 +44,9 @@ func (s *Store) Playlist(ctx context.Context, userID, id int64) (Playlist, error
 	return p, nil
 }
 
-// Playlists lists the playlists of userID in creation order.
-func (s *Store) Playlists(ctx context.Context, userID int64) ([]Playlist, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name FROM playlists WHERE user_id = ? ORDER BY id`, userID)
+// List returns the playlists of userID in creation order.
+func (r repository) List(ctx context.Context, userID int64) ([]Playlist, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, name FROM playlists WHERE user_id = ? ORDER BY id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list playlists of user %d: %w", userID, err)
 	}
@@ -65,10 +65,10 @@ func (s *Store) Playlists(ctx context.Context, userID int64) ([]Playlist, error)
 	return playlists, nil
 }
 
-// RenamePlaylist renames playlist id of userID, or returns ErrNotFound. Another
+// rename renames playlist id of userID, or returns apperr.ErrNotFound. Another
 // user's playlist is not found either, so its existence does not leak.
-func (s *Store) RenamePlaylist(ctx context.Context, userID, id int64, name string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE playlists SET name = ? WHERE id = ? AND user_id = ?`, name, id, userID)
+func (r repository) rename(ctx context.Context, userID, id int64, name string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE playlists SET name = ? WHERE id = ? AND user_id = ?`, name, id, userID)
 	if err != nil {
 		return fmt.Errorf("rename playlist %d: %w", id, err)
 	}
@@ -77,16 +77,16 @@ func (s *Store) RenamePlaylist(ctx context.Context, userID, id int64, name strin
 		return fmt.Errorf("rename playlist %d: %w", id, err)
 	}
 	if n == 0 {
-		return fmt.Errorf("rename playlist %d: %w", id, ErrNotFound)
+		return fmt.Errorf("rename playlist %d: %w", id, apperr.ErrNotFound)
 	}
 	return nil
 }
 
-// AddToPlaylist appends song songID to playlist playlistID of userID. It returns
-// ErrNotFound if the song does not exist or the playlist is not the user's.
-func (s *Store) AddToPlaylist(ctx context.Context, userID, playlistID, songID int64) error {
+// AddSong appends song songID to playlist playlistID of userID. It returns
+// apperr.ErrNotFound if the song does not exist or the playlist is not the user's.
+func (r repository) AddSong(ctx context.Context, userID, playlistID, songID int64) error {
 	// One statement, so two concurrent appends cannot take the same position.
-	res, err := s.db.ExecContext(ctx, `
+	res, err := r.db.ExecContext(ctx, `
 		INSERT INTO playlist_songs (playlist_id, position, song_id)
 		SELECT p.id, (SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_songs WHERE playlist_id = p.id), s.id
 		FROM playlists p, songs s
@@ -99,20 +99,20 @@ func (s *Store) AddToPlaylist(ctx context.Context, userID, playlistID, songID in
 		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, err)
 	}
 	if n == 0 {
-		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, ErrNotFound)
+		return fmt.Errorf("add song %d to playlist %d: %w", songID, playlistID, apperr.ErrNotFound)
 	}
 	return nil
 }
 
-// PlaylistPage lists up to limit tracks of playlist playlistID of userID that
+// Page lists up to limit tracks of playlist playlistID of userID that
 // come after position after (-1 for the first ones), and how many tracks it has.
-// It returns ErrNotFound if the playlist is not the user's.
-func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, after, limit int) ([]songs.Song, int, error) {
+// It returns apperr.ErrNotFound if the playlist is not the user's.
+func (r repository) Page(ctx context.Context, userID, playlistID int64, after, limit int) ([]songs.Song, int, error) {
 	// An empty playlist and someone else's both yield no rows below. MAX reads
 	// the end of the primary key: positions are contiguous.
 	var found bool
 	var total int
-	err := s.db.QueryRowContext(ctx, `
+	err := r.db.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM playlists WHERE id = ?1 AND user_id = ?2),
 			(SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_songs WHERE playlist_id = ?1)`,
 		playlistID, userID).Scan(&found, &total)
@@ -120,9 +120,9 @@ func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, afte
 		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, err)
 	}
 	if !found {
-		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, ErrNotFound)
+		return nil, 0, fmt.Errorf("page of playlist %d: %w", playlistID, apperr.ErrNotFound)
 	}
-	tracks, err := songs.Query(ctx, s.db, `
+	tracks, err := songs.Query(ctx, r.db, `
 		SELECT s.id, s.title, s.artist, s.duration_ms, s.mime, COALESCE(s.uploaded_by, 0)
 		FROM playlist_songs ps JOIN songs s ON s.id = ps.song_id
 		WHERE ps.playlist_id = ? AND ps.position > ? ORDER BY ps.position LIMIT ?`, playlistID, after, limit)
@@ -132,9 +132,9 @@ func (s *Store) PlaylistPage(ctx context.Context, userID, playlistID int64, afte
 	return tracks, total, nil
 }
 
-// DeletePlaylist removes playlist id of userID and its tracks, or returns ErrNotFound.
-func (s *Store) DeletePlaylist(ctx context.Context, userID, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM playlists WHERE id = ? AND user_id = ?`, id, userID)
+// Delete removes playlist id of userID and its tracks, or returns apperr.ErrNotFound.
+func (r repository) Delete(ctx context.Context, userID, id int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM playlists WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
 		return fmt.Errorf("delete playlist %d: %w", id, err)
 	}
@@ -143,20 +143,20 @@ func (s *Store) DeletePlaylist(ctx context.Context, userID, id int64) error {
 		return fmt.Errorf("delete playlist %d: %w", id, err)
 	}
 	if n == 0 {
-		return fmt.Errorf("delete playlist %d: %w", id, ErrNotFound)
+		return fmt.Errorf("delete playlist %d: %w", id, apperr.ErrNotFound)
 	}
 	return nil
 }
 
-// RemoveFromPlaylist removes the track at position from playlist playlistID of
-// userID, keeping positions contiguous. It returns ErrNotFound if there is no
+// RemoveTrack removes the track at position from playlist playlistID of
+// userID, keeping positions contiguous. It returns apperr.ErrNotFound if there is no
 // such track or the playlist is not the user's.
-func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64, position int) error {
-	err := s.db.Write(ctx, func(c *sqlite3.Conn) error {
+func (r repository) RemoveTrack(ctx context.Context, userID, playlistID int64, position int) error {
+	err := r.db.Write(ctx, func(c *sqlite3.Conn) error {
 		if err := requireTrack(c, userID, playlistID, position); err != nil {
 			return err
 		}
-		return removeTrack(c, playlistID, position)
+		return deleteTrack(c, playlistID, position)
 	})
 	if err != nil {
 		return fmt.Errorf("remove track %d of playlist %d: %w", position, playlistID, err)
@@ -164,11 +164,11 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, userID, playlistID int64
 	return nil
 }
 
-// MoveInPlaylist moves the track at position from to position to in playlist
-// playlistID of userID, shifting the ones in between. It returns ErrNotFound if
+// MoveTrack moves the track at position from to position to in playlist
+// playlistID of userID, shifting the ones in between. It returns apperr.ErrNotFound if
 // either position has no track or the playlist is not the user's.
-func (s *Store) MoveInPlaylist(ctx context.Context, userID, playlistID int64, from, to int) error {
-	err := s.db.Write(ctx, func(c *sqlite3.Conn) error {
+func (r repository) MoveTrack(ctx context.Context, userID, playlistID int64, from, to int) error {
+	err := r.db.Write(ctx, func(c *sqlite3.Conn) error {
 		for _, position := range []int{from, to} {
 			if err := requireTrack(c, userID, playlistID, position); err != nil {
 				return err
@@ -209,15 +209,15 @@ func ForgetSong(c *sqlite3.Conn, songID int64) error {
 		if !found {
 			return nil
 		}
-		if err := removeTrack(c, playlistID, position); err != nil {
+		if err := deleteTrack(c, playlistID, position); err != nil {
 			return err
 		}
 	}
 }
 
-// removeTrack deletes the track at position, which must exist, and closes the gap.
+// deleteTrack deletes the track at position, which must exist, and closes the gap.
 // It must run inside a transaction.
-func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
+func deleteTrack(c *sqlite3.Conn, playlistID int64, position int) error {
 	// Songs move back and the last row goes, so no position is rewritten and
 	// the primary key cannot collide halfway through.
 	err := database.Exec(c, `
@@ -235,7 +235,7 @@ func removeTrack(c *sqlite3.Conn, playlistID int64, position int) error {
 		playlistID)
 }
 
-// requireTrack returns ErrNotFound unless userID owns playlist playlistID and it
+// requireTrack returns apperr.ErrNotFound unless userID owns playlist playlistID and it
 // has a track at position.
 func requireTrack(c *sqlite3.Conn, userID, playlistID int64, position int) error {
 	found, err := database.QueryRow(c, `
@@ -246,7 +246,7 @@ func requireTrack(c *sqlite3.Conn, userID, playlistID int64, position int) error
 		return err
 	}
 	if !found {
-		return ErrNotFound
+		return apperr.ErrNotFound
 	}
 	return nil
 }

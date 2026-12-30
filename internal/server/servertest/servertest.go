@@ -30,6 +30,7 @@ import (
 
 	"github.com/paulosergioamorim/networking-quic-go/internal/accounts"
 	"github.com/paulosergioamorim/networking-quic-go/internal/auth"
+	"github.com/paulosergioamorim/networking-quic-go/internal/playlists"
 	"github.com/paulosergioamorim/networking-quic-go/internal/server"
 	"github.com/paulosergioamorim/networking-quic-go/internal/songs"
 	"github.com/paulosergioamorim/networking-quic-go/internal/store"
@@ -164,7 +165,12 @@ func Accounts(st *store.Store) *accounts.Service {
 
 // Songs is the catalog in the database of st.
 func Songs(st *store.Store) *songs.Service {
-	return songs.NewService(st.DB(), store.ForgetSong)
+	return songs.NewService(st.DB(), playlists.ForgetSong)
+}
+
+// Playlists is the playlists service over the database of st.
+func Playlists(st *store.Store) *playlists.Service {
+	return playlists.NewService(st.DB())
 }
 
 func Register(h http.Handler, username, password string) *httptest.ResponseRecorder {
